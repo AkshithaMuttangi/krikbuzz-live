@@ -60,7 +60,7 @@ export function AskPanel({ matchId, compact = false }: { matchId: string; compac
             Ask the Match
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            Strictly grounded in live SQLite match facts — never invents stats.
+            Strictly grounded in live PostgreSQL match facts — never invents stats.
           </p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-sky-300 shrink-0">

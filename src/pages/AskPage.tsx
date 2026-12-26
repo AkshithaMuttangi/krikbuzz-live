@@ -10,7 +10,7 @@ export function AskPage() {
       <div className="space-y-1">
         <h1 className="text-2xl font-extrabold text-white">Ask the Match</h1>
         <p className="text-sm text-slate-400">
-          Ask questions about the live demo match. Every answer is computed from SQLite first so AI never fabricates numbers.
+          Ask questions about the live demo match. Every answer is computed from PostgreSQL first so AI never fabricates numbers.
         </p>
       </div>
       {detail && <Scoreboard detail={detail} wsStatus={wsStatus} />}

@@ -55,7 +55,7 @@ export function HomePage() {
           </h1>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
             Watch the always-live demo match with WebSocket replay recovery, instant AI ball
-            commentary, over-run predictions, moderated fan chat, and a SQLite-grounded match
+            commentary, over-run predictions, moderated fan chat, and a PostgreSQL-grounded match
             assistant.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -179,7 +179,7 @@ export function HomePage() {
             to: '/ask',
             icon: Sparkles,
             title: 'Ask the Match',
-            desc: 'Facts queried straight from SQLite and verbalized by AI.',
+            desc: 'Facts queried straight from PostgreSQL and verbalized by AI.',
           },
         ].map(({ to, icon: Icon, title, desc }) => (
           <Link
