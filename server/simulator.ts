@@ -28,28 +28,42 @@ export function createMatchSimulator(
   let intervalMs = config.simIntervalMs;
   let timer: NodeJS.Timeout | null = null;
   let running = false;
+  let tickInFlight = false;
+  // Serialize concurrent stepMatch calls per match to guarantee monotonic seq ordering
+  const stepQueues = new Map<string, Promise<unknown>>();
 
-  const insertAndAdvanceTx = db.transaction(
-    (matchId: string, forceOutcome?: string): StepResult | null => {
-      const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId) as
-        | MatchRow
-        | undefined;
+  async function runInsertAndAdvanceTx(
+    matchId: string,
+    forceOutcome?: string
+  ): Promise<StepResult | null> {
+    return db.withTransaction(async (tx) => {
+      const matchRes = await tx.query<MatchRow>(
+        'SELECT * FROM matches WHERE id = $1 FOR UPDATE',
+        [matchId]
+      );
+      const match = matchRes.rows[0];
       if (!match) return null;
 
-      const state = db
-        .prepare('SELECT * FROM match_state WHERE match_id = ?')
-        .get(matchId) as MatchStateRow | undefined;
+      const stateRes = await tx.query<MatchStateRow>(
+        'SELECT * FROM match_state WHERE match_id = $1 FOR UPDATE',
+        [matchId]
+      );
+      const state = stateRes.rows[0];
       if (!state) return null;
 
       const outcome = rollDeliveryOutcome(forceOutcome);
-      const maxSeqRow = db
-        .prepare('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = ?')
-        .get(matchId) as { max_seq: number };
+      const maxSeqRes = await tx.query<{ max_seq: string | number }>(
+        'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = $1',
+        [matchId]
+      );
 
-      const seq = maxSeqRow.max_seq + 1;
-      const innings = match.current_innings;
-      const overNumber = Math.floor(match.legal_balls / 6);
-      const ballNumber = (match.legal_balls % 6) + 1;
+      const seq = Number(maxSeqRes.rows[0]?.max_seq ?? 0) + 1;
+      const innings = Number(match.current_innings);
+      const legalBalls = Number(match.legal_balls);
+      const runs = Number(match.runs);
+      const wickets = Number(match.wickets);
+      const overNumber = Math.floor(legalBalls / 6);
+      const ballNumber = (legalBalls % 6) + 1;
       const now = new Date().toISOString();
       const ballId = crypto.randomUUID();
 
@@ -64,55 +78,67 @@ export function createMatchSimulator(
         extras: outcome.extras,
         extra_type: outcome.extraType,
         total_runs: outcome.totalRuns,
-        is_wicket: outcome.isWicket ? 1 : 0,
-        is_legal: outcome.isLegal ? 1 : 0,
+        is_wicket: outcome.isWicket,
+        is_legal: outcome.isLegal,
         batter: state.striker,
         bowler: state.current_bowler,
         dismissal_type: outcome.dismissalType,
         created_at: now,
       };
 
-      db.prepare(`
-        INSERT INTO balls (
-          id, match_id, seq, innings, over_number, ball_number,
-          runs, extras, extra_type, total_runs, is_wicket, is_legal,
-          batter, bowler, dismissal_type, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        ballRow.id,
-        ballRow.match_id,
-        ballRow.seq,
-        ballRow.innings,
-        ballRow.over_number,
-        ballRow.ball_number,
-        ballRow.runs,
-        ballRow.extras,
-        ballRow.extra_type,
-        ballRow.total_runs,
-        ballRow.is_wicket,
-        ballRow.is_legal,
-        ballRow.batter,
-        ballRow.bowler,
-        ballRow.dismissal_type,
-        ballRow.created_at
+      await tx.query(
+        `
+          INSERT INTO balls (
+            id, match_id, seq, innings, over_number, ball_number,
+            runs, extras, extra_type, total_runs, is_wicket, is_legal,
+            batter, bowler, dismissal_type, created_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        `,
+        [
+          ballRow.id,
+          ballRow.match_id,
+          ballRow.seq,
+          ballRow.innings,
+          ballRow.over_number,
+          ballRow.ball_number,
+          ballRow.runs,
+          ballRow.extras,
+          ballRow.extra_type,
+          ballRow.total_runs,
+          ballRow.is_wicket,
+          ballRow.is_legal,
+          ballRow.batter,
+          ballRow.bowler,
+          ballRow.dismissal_type,
+          ballRow.created_at,
+        ]
       );
 
-      let newRuns = match.runs + outcome.totalRuns;
-      let newWickets = match.wickets + (outcome.isWicket ? 1 : 0);
-      let newLegalBalls = match.legal_balls + (outcome.isLegal ? 1 : 0);
+      let newRuns = runs + outcome.totalRuns;
+      let newWickets = wickets + (outcome.isWicket ? 1 : 0);
+      let newLegalBalls = legalBalls + (outcome.isLegal ? 1 : 0);
 
       let striker = state.striker;
       let nonStriker = state.non_striker;
-      let nextBatterIndex = state.next_batter_index;
-      let bowlerIndex = state.bowler_index;
+      let nextBatterIndex = Number(state.next_batter_index);
+      let bowlerIndex = Number(state.bowler_index);
       let currentBowler = state.current_bowler;
-      let currentInnings = match.current_innings;
+      let currentInnings = innings;
       let battingTeam = match.batting_team;
       let bowlingTeam = match.bowling_team;
-      let target = state.target;
-      let inningsOneRuns = state.innings_one_runs;
-      let inningsOneWickets = state.innings_one_wickets;
-      let inningsOneLegalBalls = state.innings_one_legal_balls;
+      let target = state.target !== null && state.target !== undefined ? Number(state.target) : null;
+      let inningsOneRuns =
+        state.innings_one_runs !== null && state.innings_one_runs !== undefined
+          ? Number(state.innings_one_runs)
+          : null;
+      let inningsOneWickets =
+        state.innings_one_wickets !== null && state.innings_one_wickets !== undefined
+          ? Number(state.innings_one_wickets)
+          : null;
+      let inningsOneLegalBalls =
+        state.innings_one_legal_balls !== null && state.innings_one_legal_balls !== undefined
+          ? Number(state.innings_one_legal_balls)
+          : null;
       let inningsOneTeam = state.innings_one_team;
       let lastResult = state.last_result;
 
@@ -136,14 +162,13 @@ export function createMatchSimulator(
 
       const overCompleted = outcome.isLegal && newLegalBalls % 6 === 0;
       if (overCompleted) {
-        // End of over: swap strike and change bowler
         [striker, nonStriker] = [nonStriker, striker];
         bowlerIndex = (bowlerIndex + 1) % bowlers.length;
         currentBowler = bowlers[bowlerIndex];
       }
 
       // Check innings transition
-      const maxLegalBalls = state.overs_per_innings * 6;
+      const maxLegalBalls = Number(state.overs_per_innings) * 6;
       const targetReached = target !== null && newRuns >= target;
       const inningsEnded = newWickets >= 10 || newLegalBalls >= maxLegalBalls || targetReached;
       let inningsChanged = false;
@@ -165,7 +190,6 @@ export function createMatchSimulator(
           battingTeam = nextBat;
           bowlingTeam = nextBowl;
         } else {
-          // Determine cycle winner
           const firstRuns = inningsOneRuns ?? 0;
           const firstTeam = inningsOneTeam ?? match.team_a;
           if (newRuns > firstRuns) {
@@ -178,8 +202,7 @@ export function createMatchSimulator(
             lastResult = `Match tied (${newRuns} each)`;
           }
 
-          // Start a fresh cycle with monotonically increasing innings number
-          // so UNIQUE(user_id, match_id, innings, over_number) never collides.
+          // Advance monotonic innings integer so UNIQUE(user_id, match_id, innings, over_number) never collides
           inningsOneRuns = null;
           inningsOneWickets = null;
           inningsOneLegalBalls = null;
@@ -203,95 +226,109 @@ export function createMatchSimulator(
         currentBowler = freshBowlers[0];
       }
 
-      db.prepare(`
-        UPDATE matches
-        SET current_innings = ?, batting_team = ?, bowling_team = ?,
-            runs = ?, wickets = ?, legal_balls = ?, status = 'live'
-        WHERE id = ?
-      `).run(currentInnings, battingTeam, bowlingTeam, newRuns, newWickets, newLegalBalls, matchId);
+      await tx.query(
+        `
+          UPDATE matches
+          SET current_innings = $1, batting_team = $2, bowling_team = $3,
+              runs = $4, wickets = $5, legal_balls = $6, status = 'live'
+          WHERE id = $7
+        `,
+        [currentInnings, battingTeam, bowlingTeam, newRuns, newWickets, newLegalBalls, matchId]
+      );
 
-      db.prepare(`
-        UPDATE match_state
-        SET striker = ?, non_striker = ?, current_bowler = ?,
-            next_batter_index = ?, bowler_index = ?, target = ?,
-            innings_one_runs = ?, innings_one_wickets = ?,
-            innings_one_legal_balls = ?, innings_one_team = ?,
-            last_result = ?, updated_at = ?
-        WHERE match_id = ?
-      `).run(
-        striker,
-        nonStriker,
-        currentBowler,
-        nextBatterIndex,
-        bowlerIndex,
-        target,
-        inningsOneRuns,
-        inningsOneWickets,
-        inningsOneLegalBalls,
-        inningsOneTeam,
-        lastResult,
-        now,
-        matchId
+      await tx.query(
+        `
+          UPDATE match_state
+          SET striker = $1, non_striker = $2, current_bowler = $3,
+              next_batter_index = $4, bowler_index = $5, target = $6,
+              innings_one_runs = $7, innings_one_wickets = $8,
+              innings_one_legal_balls = $9, innings_one_team = $10,
+              last_result = $11, updated_at = $12
+          WHERE match_id = $13
+        `,
+        [
+          striker,
+          nonStriker,
+          currentBowler,
+          nextBatterIndex,
+          bowlerIndex,
+          target,
+          inningsOneRuns,
+          inningsOneWickets,
+          inningsOneLegalBalls,
+          inningsOneTeam,
+          lastResult,
+          now,
+          matchId,
+        ]
       );
 
       return { ball: ballRow, overCompleted, inningsChanged, scoredPredictions: 0 };
-    }
-  );
+    });
+  }
 
-  function stepMatch(matchId = 'demo', forceOutcome?: string): StepResult | null {
-    const result = insertAndAdvanceTx(matchId, forceOutcome);
-    if (!result) return null;
+  function stepMatch(matchId = 'demo', forceOutcome?: string): Promise<StepResult | null> {
+    const prev = stepQueues.get(matchId) ?? Promise.resolve();
+    const task = prev
+      .catch(() => undefined)
+      .then(async () => {
+        const result = await runInsertAndAdvanceTx(matchId, forceOutcome);
+        if (!result) return null;
 
-    // Score predictions when an over completes (before broadcasting leaderboard event)
-    if (result.overCompleted || result.inningsChanged) {
-      const scored = scoreCompletedOver(
-        db,
-        matchId,
-        result.ball.innings,
-        result.ball.over_number,
-        wsHub
-      );
-      result.scoredPredictions = scored.scoredCount;
-    }
+        if (result.overCompleted || result.inningsChanged) {
+          const scored = await scoreCompletedOver(
+            db,
+            matchId,
+            result.ball.innings,
+            result.ball.over_number,
+            wsHub
+          );
+          result.scoredPredictions = scored.scoredCount;
+        }
 
-    // Broadcast ball immediately — AI commentary MUST never delay this
-    wsHub.broadcastBall(rowToBallWsEvent(result.ball));
+        // Broadcast ball immediately — AI commentary MUST never delay this
+        wsHub.broadcastBall(rowToBallWsEvent(result.ball));
 
-    // Fire-and-forget async commentary generation
-    void ai
-      .generateAndStoreCommentary(result.ball)
-      .then((commentary) => {
-        if (!commentary) return;
-        wsHub.broadcastEvent(matchId, {
-          type: 'commentary',
-          matchId,
-          ballId: result.ball.id,
-          seq: result.ball.seq,
-          text: commentary.text,
-          source: commentary.provider,
-          createdAt: commentary.createdAt,
-        });
-      })
-      .catch(() => {
-        // Never allow commentary errors to affect simulator stability
+        // Fire-and-forget async commentary generation
+        void ai
+          .generateAndStoreCommentary(result.ball)
+          .then((commentary) => {
+            if (!commentary) return;
+            wsHub.broadcastEvent(matchId, {
+              type: 'commentary',
+              matchId,
+              ballId: result.ball.id,
+              seq: result.ball.seq,
+              text: commentary.text,
+              source: commentary.provider,
+              createdAt: commentary.createdAt,
+            });
+          })
+          .catch(() => {
+            // Never allow commentary errors to affect simulator stability
+          });
+
+        return result;
       });
 
-    return result;
+    stepQueues.set(matchId, task);
+    return task;
   }
 
-  function isPaused(matchId = 'demo'): boolean {
-    const row = db
-      .prepare('SELECT paused FROM match_state WHERE match_id = ?')
-      .get(matchId) as { paused: number } | undefined;
-    return Boolean(row?.paused);
-  }
-
-  function setPaused(matchId: string, paused: boolean): void {
-    db.prepare('UPDATE match_state SET paused = ?, updated_at = ? WHERE match_id = ?').run(
-      paused ? 1 : 0,
-      new Date().toISOString(),
-      matchId
+  async function isPaused(matchId = 'demo'): Promise<boolean> {
+    const res = await db.query<{ paused: boolean }>(
+      'SELECT paused FROM match_state WHERE match_id = $1',
+      [matchId]
     );
+    return Boolean(res.rows[0]?.paused);
+  }
+
+  async function setPaused(matchId: string, paused: boolean): Promise<void> {
+    await db.query('UPDATE match_state SET paused = $1, updated_at = $2 WHERE match_id = $3', [
+      paused,
+      new Date().toISOString(),
+      matchId,
+    ]);
   }
 
   function start(): void {
@@ -304,13 +341,19 @@ export function createMatchSimulator(
     if (timer) clearInterval(timer);
     if (!running) return;
     timer = setInterval(() => {
-      try {
-        if (!isPaused('demo')) {
-          stepMatch('demo');
+      if (tickInFlight) return;
+      tickInFlight = true;
+      void (async () => {
+        try {
+          if (!(await isPaused('demo'))) {
+            await stepMatch('demo');
+          }
+        } catch (err) {
+          console.error('[simulator] tick error:', err instanceof Error ? err.message : err);
+        } finally {
+          tickInFlight = false;
         }
-      } catch (err) {
-        console.error('[simulator] tick error:', err);
-      }
+      })();
     }, intervalMs);
     timer.unref?.();
   }

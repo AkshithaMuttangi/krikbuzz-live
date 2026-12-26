@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Request, Response, NextFunction } from 'express';
 import type { AppConfig } from './config.js';
-import type { DbInstance } from './db.js';
+import { isUniqueViolation, type DbInstance } from './db.js';
 import type { PublicUser, UserRole, UserRow } from './types.js';
 
 export interface JwtPayload {
@@ -43,13 +43,15 @@ export function signToken(user: PublicUser, config: AppConfig): string {
 }
 
 export function createAuthService(db: DbInstance, config: AppConfig) {
-  function verifyAndLoadUser(token: string): PublicUser | null {
+  async function verifyAndLoadUser(token: string): Promise<PublicUser | null> {
     try {
       const decoded = jwt.verify(token, config.jwtSecret) as JwtPayload;
       if (!decoded?.sub) return null;
-      const row = db
-        .prepare('SELECT id, name, email, password_hash, role, created_at FROM users WHERE id = ?')
-        .get(decoded.sub) as UserRow | undefined;
+      const result = await db.query<UserRow>(
+        'SELECT id, name, email, password_hash, role, created_at FROM users WHERE id = $1',
+        [decoded.sub]
+      );
+      const row = result.rows[0];
       if (!row) return null;
       return toPublicUser(row);
     } catch {
@@ -64,28 +66,36 @@ export function createAuthService(db: DbInstance, config: AppConfig) {
     return token.length > 0 ? token : null;
   }
 
-  function requireAuth(req: Request, res: Response, next: NextFunction): void {
-    const token = extractBearerToken(req);
-    if (!token) {
-      res.status(401).json({ error: 'Authentication required' });
-      return;
+  async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const token = extractBearerToken(req);
+      if (!token) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+      const user = await verifyAndLoadUser(token);
+      if (!user) {
+        res.status(401).json({ error: 'Invalid or expired token' });
+        return;
+      }
+      req.user = user;
+      next();
+    } catch (err) {
+      next(err);
     }
-    const user = verifyAndLoadUser(token);
-    if (!user) {
-      res.status(401).json({ error: 'Invalid or expired token' });
-      return;
-    }
-    req.user = user;
-    next();
   }
 
-  function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-    const token = extractBearerToken(req);
-    if (token) {
-      const user = verifyAndLoadUser(token);
-      if (user) req.user = user;
+  async function optionalAuth(req: Request, _res: Response, next: NextFunction): Promise<void> {
+    try {
+      const token = extractBearerToken(req);
+      if (token) {
+        const user = await verifyAndLoadUser(token);
+        if (user) req.user = user;
+      }
+      next();
+    } catch (err) {
+      next(err);
     }
-    next();
   }
 
   function requireAdmin(req: Request, res: Response, next: NextFunction): void {
@@ -118,8 +128,8 @@ export function createAuthService(db: DbInstance, config: AppConfig) {
       return;
     }
 
-    const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-    if (existing) {
+    const existing = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [email]);
+    if (existing.rows.length > 0) {
       res.status(409).json({ error: 'Email is already registered' });
       return;
     }
@@ -129,10 +139,21 @@ export function createAuthService(db: DbInstance, config: AppConfig) {
     const passwordHash = await bcrypt.hash(password, 10);
     const createdAt = new Date().toISOString();
 
-    db.prepare(`
-      INSERT INTO users (id, name, email, password_hash, role, created_at)
-      VALUES (?, ?, ?, ?, 'fan', ?)
-    `).run(id, name, email, passwordHash, createdAt);
+    try {
+      await db.query(
+        `
+          INSERT INTO users (id, name, email, password_hash, role, created_at)
+          VALUES ($1, $2, $3, $4, 'fan', $5)
+        `,
+        [id, name, email, passwordHash, createdAt]
+      );
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        res.status(409).json({ error: 'Email is already registered' });
+        return;
+      }
+      throw err;
+    }
 
     const user: PublicUser = { id, name, email, role: 'fan' };
     const token = signToken(user, config);
@@ -148,9 +169,11 @@ export function createAuthService(db: DbInstance, config: AppConfig) {
       return;
     }
 
-    const row = db
-      .prepare('SELECT id, name, email, password_hash, role, created_at FROM users WHERE email = ?')
-      .get(email) as UserRow | undefined;
+    const result = await db.query<UserRow>(
+      'SELECT id, name, email, password_hash, role, created_at FROM users WHERE email = $1',
+      [email]
+    );
+    const row = result.rows[0];
 
     if (!row) {
       res.status(401).json({ error: 'Invalid email or password' });

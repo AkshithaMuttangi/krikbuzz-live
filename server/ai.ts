@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import crypto from 'node:crypto';
 import type { AppConfig } from './config.js';
-import type { DbInstance } from './db.js';
+import { toIsoString, type DbInstance } from './db.js';
 import type { BallRow } from './types.js';
 import type { GroundedAnswerResult } from './matchQueries.js';
 
@@ -119,13 +119,22 @@ export function createAiService(db: DbInstance, config: AppConfig) {
    * Generates exactly one short commentary line using only delivery facts.
    * Stores it in `commentary` (UNIQUE ball_id prevents duplicates).
    */
-  async function generateAndStoreCommentary(ball: BallRow): Promise<CommentaryResult & { id: string; createdAt: string } | null> {
+  async function generateAndStoreCommentary(
+    ball: BallRow
+  ): Promise<(CommentaryResult & { id: string; createdAt: string }) | null> {
     if (inFlightCommentary.has(ball.id)) return null;
-    const existing = db
-      .prepare('SELECT id, text, created_at FROM commentary WHERE ball_id = ?')
-      .get(ball.id) as { id: string; text: string; created_at: string } | undefined;
+    const existingRes = await db.query<{ id: string; text: string; created_at: string | Date }>(
+      'SELECT id, text, created_at FROM commentary WHERE ball_id = $1',
+      [ball.id]
+    );
+    const existing = existingRes.rows[0];
     if (existing) {
-      return { id: existing.id, text: existing.text, provider: 'fallback', createdAt: existing.created_at };
+      return {
+        id: existing.id,
+        text: existing.text,
+        provider: 'fallback',
+        createdAt: toIsoString(existing.created_at),
+      };
     }
 
     inFlightCommentary.add(ball.id);
@@ -162,16 +171,23 @@ export function createAiService(db: DbInstance, config: AppConfig) {
       const id = crypto.randomUUID();
       const createdAt = new Date().toISOString();
 
-      db.prepare(`
-        INSERT OR IGNORE INTO commentary (id, ball_id, text, created_at)
-        VALUES (?, ?, ?, ?)
-      `).run(id, ball.id, text, createdAt);
+      await db.query(
+        `
+          INSERT INTO commentary (id, ball_id, text, created_at)
+          VALUES ($1, $2, $3, $4)
+          ON CONFLICT (ball_id) DO NOTHING
+        `,
+        [id, ball.id, text, createdAt]
+      );
 
-      const saved = db
-        .prepare('SELECT id, text, created_at FROM commentary WHERE ball_id = ?')
-        .get(ball.id) as { id: string; text: string; created_at: string };
+      const savedRes = await db.query<{ id: string; text: string; created_at: string | Date }>(
+        'SELECT id, text, created_at FROM commentary WHERE ball_id = $1',
+        [ball.id]
+      );
+      const saved = savedRes.rows[0];
+      if (!saved) return null;
 
-      return { id: saved.id, text: saved.text, provider, createdAt: saved.created_at };
+      return { id: saved.id, text: saved.text, provider, createdAt: toIsoString(saved.created_at) };
     } finally {
       inFlightCommentary.delete(ball.id);
     }
@@ -179,7 +195,6 @@ export function createAiService(db: DbInstance, config: AppConfig) {
 
   /** Moderates chat text using Gemini with deterministic fallback. */
   async function moderateChat(text: string): Promise<ModerationResult> {
-    // Run deterministic safety check first so obvious abuse is blocked immediately
     const localCheck = deterministicModeration(text);
     if (!localCheck.allowed) return localCheck;
 
@@ -206,9 +221,10 @@ export function createAiService(db: DbInstance, config: AppConfig) {
       if (parsed.allowed === false) {
         return {
           allowed: false,
-          reason: typeof parsed.reason === 'string' && parsed.reason.trim()
-            ? parsed.reason.trim()
-            : 'Message blocked by AI moderation.',
+          reason:
+            typeof parsed.reason === 'string' && parsed.reason.trim()
+              ? parsed.reason.trim()
+              : 'Message blocked by AI moderation.',
           provider: 'gemini',
         };
       }
@@ -222,7 +238,7 @@ export function createAiService(db: DbInstance, config: AppConfig) {
     return localCheck;
   }
 
-  /** Verbalizes verified SQLite facts using Gemini without allowing hallucinated stats. */
+  /** Verbalizes verified PostgreSQL facts using Gemini without allowing hallucinated stats. */
   async function verbalizeGroundedAnswer(
     question: string,
     grounded: GroundedAnswerResult

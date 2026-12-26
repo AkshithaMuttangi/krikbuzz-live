@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
-import type { DbInstance } from './db.js';
+import { toIsoString, type DbInstance } from './db.js';
 import type { AiService } from './ai.js';
 import type { WsHub } from './ws.js';
 
@@ -28,39 +28,40 @@ export function createChatHandlers(db: DbInstance, ai: AiService, wsHub: WsHub) 
     return { allowed: true };
   }
 
-  function listMessages(req: Request, res: Response): void {
+  async function listMessages(req: Request, res: Response): Promise<void> {
     const matchId = String(req.params.id);
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
-    if (!match) {
+    const matchRes = await db.query('SELECT id FROM matches WHERE id = $1', [matchId]);
+    if (matchRes.rows.length === 0) {
       res.status(404).json({ error: 'Match not found' });
       return;
     }
 
     const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 50)));
-    const rows = db
-      .prepare(`
+    const rowsRes = await db.query<{
+      id: string;
+      text: string;
+      created_at: string | Date;
+      user_id: string;
+      user_name: string;
+    }>(
+      `
         SELECT m.id, m.text, m.created_at, u.id AS user_id, u.name AS user_name
         FROM chat_messages m
         JOIN users u ON u.id = m.user_id
-        WHERE m.match_id = ?
+        WHERE m.match_id = $1
         ORDER BY m.created_at DESC
-        LIMIT ?
-      `)
-      .all(matchId, limit) as Array<{
-      id: string;
-      text: string;
-      created_at: string;
-      user_id: string;
-      user_name: string;
-    }>;
+        LIMIT $2
+      `,
+      [matchId, limit]
+    );
 
     res.status(200).json({
-      messages: rows.reverse().map((r) => ({
+      messages: rowsRes.rows.reverse().map((r) => ({
         id: r.id,
         text: r.text,
         user: r.user_name,
         userId: r.user_id,
-        createdAt: r.created_at,
+        createdAt: toIsoString(r.created_at),
       })),
     });
   }
@@ -73,8 +74,8 @@ export function createChatHandlers(db: DbInstance, ai: AiService, wsHub: WsHub) 
     }
 
     const matchId = String(req.params.id);
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
-    if (!match) {
+    const matchRes = await db.query('SELECT id FROM matches WHERE id = $1', [matchId]);
+    if (matchRes.rows.length === 0) {
       res.status(404).json({ error: 'Match not found' });
       return;
     }
@@ -113,10 +114,13 @@ export function createChatHandlers(db: DbInstance, ai: AiService, wsHub: WsHub) 
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
 
-    db.prepare(`
-      INSERT INTO chat_messages (id, user_id, match_id, text, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(id, user.id, matchId, text, createdAt);
+    await db.query(
+      `
+        INSERT INTO chat_messages (id, user_id, match_id, text, created_at)
+        VALUES ($1, $2, $3, $4, $5)
+      `,
+      [id, user.id, matchId, text, createdAt]
+    );
 
     const messagePayload = {
       id,

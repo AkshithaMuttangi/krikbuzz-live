@@ -33,13 +33,12 @@ export function createApiRouter(
   router.get('/auth/me', auth.requireAuth, auth.me);
 
   // Match listing & detail (M2)
-  router.get('/matches', (_req: Request, res: Response) => {
-    const rows = db
-      .prepare('SELECT id FROM matches ORDER BY created_at ASC')
-      .all() as Array<{ id: string }>;
-    const matches = rows
-      .map((r) => getMatchSummary(db, r.id, simulator.getIntervalMs()))
-      .filter((m): m is NonNullable<typeof m> => m !== null);
+  router.get('/matches', async (_req: Request, res: Response) => {
+    const rowsRes = await db.query<{ id: string }>('SELECT id FROM matches ORDER BY created_at ASC');
+    const summaries = await Promise.all(
+      rowsRes.rows.map((r) => getMatchSummary(db, r.id, simulator.getIntervalMs()))
+    );
+    const matches = summaries.filter((m): m is NonNullable<typeof m> => m !== null);
     res.status(200).json({
       matches,
       meta: {
@@ -50,9 +49,9 @@ export function createApiRouter(
     });
   });
 
-  router.get('/matches/:id', (req: Request, res: Response) => {
+  router.get('/matches/:id', async (req: Request, res: Response) => {
     const matchId = String(req.params.id);
-    const detail = getMatchDetail(db, matchId, simulator.getIntervalMs());
+    const detail = await getMatchDetail(db, matchId, simulator.getIntervalMs());
     if (!detail) {
       res.status(404).json({ error: 'Match not found' });
       return;
@@ -68,10 +67,10 @@ export function createApiRouter(
   });
 
   // Ball history strictly after `since`, ordered ascending by seq (M2)
-  router.get('/matches/:id/balls', (req: Request, res: Response) => {
+  router.get('/matches/:id/balls', async (req: Request, res: Response) => {
     const matchId = String(req.params.id);
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
-    if (!match) {
+    const matchRes = await db.query('SELECT id FROM matches WHERE id = $1', [matchId]);
+    if (matchRes.rows.length === 0) {
       res.status(404).json({ error: 'Match not found' });
       return;
     }
@@ -87,18 +86,19 @@ export function createApiRouter(
       since = Math.floor(parsed);
     }
 
-    const rows = db
-      .prepare(`
+    const rowsRes = await db.query<BallRow & { commentary: string | null }>(
+      `
         SELECT b.*, c.text AS commentary
         FROM balls b
         LEFT JOIN commentary c ON c.ball_id = b.id
-        WHERE b.match_id = ? AND b.seq > ?
+        WHERE b.match_id = $1 AND b.seq > $2
         ORDER BY b.seq ASC
-      `)
-      .all(matchId, since) as Array<BallRow & { commentary: string | null }>;
+      `,
+      [matchId, since]
+    );
 
     res.status(200).json({
-      balls: rows.map(mapBallRow),
+      balls: rowsRes.rows.map(mapBallRow),
     });
   });
 
@@ -114,8 +114,8 @@ export function createApiRouter(
   // Grounded Ask the Match (M6)
   router.post('/matches/:id/ask', async (req: Request, res: Response) => {
     const matchId = String(req.params.id);
-    const match = db.prepare('SELECT id FROM matches WHERE id = ?').get(matchId);
-    if (!match) {
+    const matchRes = await db.query('SELECT id FROM matches WHERE id = $1', [matchId]);
+    if (matchRes.rows.length === 0) {
       res.status(404).json({ error: 'Match not found' });
       return;
     }
@@ -130,7 +130,7 @@ export function createApiRouter(
       return;
     }
 
-    const grounded = extractGroundedFacts(db, matchId, question, simulator.getIntervalMs());
+    const grounded = await extractGroundedFacts(db, matchId, question, simulator.getIntervalMs());
     const verbalized = await ai.verbalizeGroundedAnswer(question, grounded);
 
     res.status(200).json({
@@ -146,12 +146,10 @@ export function createApiRouter(
     '/matches/:id/simulate',
     auth.requireAuth,
     auth.requireAdmin,
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const matchId = String(req.params.id);
-      const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId) as
-        | MatchRow
-        | undefined;
-      if (!match) {
+      const matchRes = await db.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
+      if (matchRes.rows.length === 0) {
         res.status(404).json({ error: 'Match not found' });
         return;
       }
@@ -159,17 +157,27 @@ export function createApiRouter(
       const action = typeof req.body?.action === 'string' ? req.body.action : 'step';
 
       if (action === 'pause') {
-        simulator.setPaused(matchId, true);
-        const summary = getMatchSummary(db, matchId, simulator.getIntervalMs());
-        wsHub.broadcastEvent(matchId, { type: 'sim_status', matchId, paused: true, intervalMs: simulator.getIntervalMs() });
+        await simulator.setPaused(matchId, true);
+        const summary = await getMatchSummary(db, matchId, simulator.getIntervalMs());
+        wsHub.broadcastEvent(matchId, {
+          type: 'sim_status',
+          matchId,
+          paused: true,
+          intervalMs: simulator.getIntervalMs(),
+        });
         res.status(200).json({ action: 'pause', match: summary });
         return;
       }
 
       if (action === 'resume') {
-        simulator.setPaused(matchId, false);
-        const summary = getMatchSummary(db, matchId, simulator.getIntervalMs());
-        wsHub.broadcastEvent(matchId, { type: 'sim_status', matchId, paused: false, intervalMs: simulator.getIntervalMs() });
+        await simulator.setPaused(matchId, false);
+        const summary = await getMatchSummary(db, matchId, simulator.getIntervalMs());
+        wsHub.broadcastEvent(matchId, {
+          type: 'sim_status',
+          matchId,
+          paused: false,
+          intervalMs: simulator.getIntervalMs(),
+        });
         res.status(200).json({ action: 'resume', match: summary });
         return;
       }
@@ -181,7 +189,7 @@ export function createApiRouter(
           return;
         }
         const updated = simulator.setIntervalMs(raw);
-        const summary = getMatchSummary(db, matchId, updated);
+        const summary = await getMatchSummary(db, matchId, updated);
         res.status(200).json({ action: 'set_interval', intervalMs: updated, match: summary });
         return;
       }
@@ -194,12 +202,12 @@ export function createApiRouter(
 
         const createdBalls = [];
         for (let i = 0; i < count; i++) {
-          const stepped = simulator.stepMatch(matchId, forceOutcome);
+          const stepped = await simulator.stepMatch(matchId, forceOutcome);
           if (stepped) {
             createdBalls.push(mapBallRow(stepped.ball));
           }
         }
-        const summary = getMatchSummary(db, matchId, simulator.getIntervalMs());
+        const summary = await getMatchSummary(db, matchId, simulator.getIntervalMs());
         res.status(200).json({
           action: 'step',
           count: createdBalls.length,
@@ -210,13 +218,15 @@ export function createApiRouter(
         return;
       }
 
-      res.status(400).json({ error: 'Unknown action. Use "step", "pause", "resume", or "set_interval".' });
+      res.status(400).json({
+        error: 'Unknown action. Use "step", "pause", "resume", or "set_interval".',
+      });
     }
   );
 
   // Error handler for API routes
   router.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[api] unhandled error:', err);
+    console.error('[api] unhandled error:', err.message);
     res.status(500).json({ error: 'Internal server error' });
   });
 

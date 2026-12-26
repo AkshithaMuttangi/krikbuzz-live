@@ -4,29 +4,28 @@ Use this structure to walk reviewers through the codebase, live demo, engineerin
 
 ## 1. Opening & Architecture Overview (2 min)
 - Show `README.md` Mermaid diagram.
-- Explain single-repository full-stack setup: React/Vite frontend + Express 5 + native `ws` + SQLite (`better-sqlite3` in WAL mode) + optional Gemini (`@google/genai`) with deterministic fallbacks.
+- Explain single-repository full-stack setup: React/Vite frontend + Express 5 + native `ws` + **Neon PostgreSQL** (`pg` Pool with SSL) + Gemini (`@google/genai`) with deterministic fallbacks — running on Render Free with no persistent disk.
 - Highlight why every ball is persisted *before* broadcast and why AI commentary runs asynchronously.
 
 ## 2. Code Walkthrough — Key Files (6 min)
-1. **`server/db.ts`** (1 min)
-   - Show the 6 required tables (`users`, `matches`, `balls`, `predictions`, `chat_messages`, `commentary`) + `match_state`.
-   - Call out `UNIQUE(match_id, seq)`, `UNIQUE(user_id, match_id, innings, over_number)`, `UNIQUE(ball_id)`, foreign keys, and indexes.
+1. **`server/db.ts` & `server/migrate.ts`** (1 min)
+   - Show the PostgreSQL schema (`users`, `matches`, `match_state`, `balls`, `predictions`, `chat_messages`, `commentary`) with `BOOLEAN`, `TIMESTAMPTZ`, `UNIQUE`, `CHECK`, foreign keys, and indexes.
+   - Highlight `ON CONFLICT DO NOTHING` idempotent seeding and `withTransaction()` (`BEGIN`/`COMMIT`/`ROLLBACK`).
 2. **`server/auth.ts`** (1 min)
-   - `bcryptjs` password hashing, JWT signing, `requireAuth` and `requireAdmin` middleware.
-   - Show that `signup` hardcodes `'fan'` and never trusts client-supplied roles.
+   - `bcryptjs` password hashing, JWT signing (strict `JWT_SECRET`, no hardcoded fallback), `requireAuth` and `requireAdmin` middleware.
+   - Show that `signup` hardcodes `'fan'` and catches PG unique violation `23505`.
 3. **`server/simulator.ts` & `server/cricketRules.ts`** (1.5 min)
-   - Atomic SQLite transaction updating `balls`, `matches`, and `match_state`.
+   - Atomic PostgreSQL transaction using `SELECT ... FOR UPDATE` + per-match promise mutex so `seq` stays strictly monotonic under concurrent ticks/admin triggers.
    - Wides/no-balls do not increment `legal_balls`; byes/leg-byes do.
-   - Monotonic `seq` and monotonic `innings` across repeatable cycles so prediction history never collides.
 4. **`server/ws.ts`** (1.5 min)
-   - Walk through the 6-step zero-gap, duplicate-free reconnect algorithm (`replaying = true` buffer -> SQLite `seq > since` -> replay -> flush buffer with `seq > lastSentSeq` -> live mode).
+   - Walk through the 6-step zero-gap, duplicate-free reconnect algorithm: synchronous `replaying = true` buffer registration *before* the async PG replay query -> replay `seq > since` -> flush buffer with `seq > lastSentSeq` -> live mode.
    - 25s ping/pong heartbeat for reaping dead sockets.
 5. **`server/predictions.ts`** (0.5 min)
    - Lock check on first delivery of target over (`409`).
-   - Transactional `scoreCompletedOver` with `WHERE id = ? AND scored = 0` double-score guard.
+   - Transactional `scoreCompletedOver` with `FOR UPDATE` and `WHERE id = $3 AND scored = FALSE` double-score guard.
 6. **`server/ai.ts` & `server/matchQueries.ts`** (0.5 min)
    - Non-blocking commentary using *only* single-delivery facts.
-   - Deterministic SQLite fact extraction before Gemini verbalization; clear refusal for unsupported questions.
+   - Deterministic PostgreSQL fact extraction (`COUNT(*) FILTER (WHERE ...)`) before Gemini verbalization; clear refusal for unsupported questions.
 
 ## 3. Live Demo (7 min)
 1. Open `http://localhost:4000` (or `5173` in dev) -> Home shows always-live `demo` match.

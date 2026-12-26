@@ -1,12 +1,11 @@
 import dotenv from 'dotenv';
-import path from 'node:path';
 
 dotenv.config();
 
 export interface AppConfig {
   port: number;
   nodeEnv: string;
-  dbPath: string;
+  databaseUrl: string;
   jwtSecret: string;
   jwtExpiresIn: string;
   demoAdminName: string;
@@ -24,14 +23,28 @@ export interface AppConfig {
   corsOrigin: string;
 }
 
-export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
-  const defaultDb = path.resolve(process.cwd(), 'data', 'krikbuzz.db');
+export function loadConfig(
+  overrides: Partial<AppConfig> = {},
+  options: { requireDatabaseUrl?: boolean } = {}
+): AppConfig {
+  const requireDatabaseUrl = options.requireDatabaseUrl ?? true;
+
   const resolvedJwtSecret = (overrides.jwtSecret ?? process.env.JWT_SECRET ?? '').trim();
   if (!resolvedJwtSecret) {
     throw new Error(
       'Missing required environment variable: JWT_SECRET. Set a strong secret in your .env file before starting the server.'
     );
   }
+
+  const resolvedDatabaseUrl = (
+    overrides.databaseUrl !== undefined ? overrides.databaseUrl : (process.env.DATABASE_URL ?? '')
+  ).trim();
+  if (requireDatabaseUrl && !resolvedDatabaseUrl) {
+    throw new Error(
+      'Missing required environment variable: DATABASE_URL. Provide your Neon PostgreSQL connection string in .env or environment variables.'
+    );
+  }
+
   const resolvedGeminiKey = (
     overrides.geminiApiKey !== undefined ? overrides.geminiApiKey : (process.env.GEMINI_API_KEY ?? '')
   ).trim();
@@ -39,7 +52,6 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
     port: Number(process.env.PORT ?? 4000),
     nodeEnv: process.env.NODE_ENV ?? 'development',
-    dbPath: process.env.DB_PATH ? path.resolve(process.cwd(), process.env.DB_PATH) : defaultDb,
     jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
     demoAdminName: process.env.DEMO_ADMIN_NAME ?? 'Match Admin',
     demoAdminEmail: process.env.DEMO_ADMIN_EMAIL ?? 'admin@krikbuzz.live',
@@ -52,8 +64,11 @@ export function loadConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     simOversPerInnings: Math.max(1, Number(process.env.SIM_OVERS_PER_INNINGS ?? 6)),
     geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.5-flash-lite',
     aiTimeoutMs: Math.max(500, Number(process.env.AI_TIMEOUT_MS ?? 5000)),
-    corsOrigin: (process.env.CORS_ORIGIN ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')).trim(),
+    corsOrigin: (
+      process.env.CORS_ORIGIN ?? (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173')
+    ).trim(),
     ...overrides,
+    databaseUrl: resolvedDatabaseUrl,
     jwtSecret: resolvedJwtSecret,
     geminiApiKey: resolvedGeminiKey,
   };

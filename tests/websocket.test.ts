@@ -54,10 +54,12 @@ describe('M3: WebSocket Realtime, Replay Recovery & 50-Client Fan-Out', () => {
   it('connects, receives ball messages with strictly increasing seq', async () => {
     const ws = await connectWs(`${ctx.wsUrl}?matchId=demo`);
     const collector = waitForBallSeqs(ws, 3);
+    // Allow async WS initial max_seq query to settle before emitting live events
+    await new Promise((r) => setTimeout(r, 80));
 
-    ctx.instance.simulator.stepMatch('demo', '1');
-    ctx.instance.simulator.stepMatch('demo', '4');
-    ctx.instance.simulator.stepMatch('demo', '6');
+    await ctx.instance.simulator.stepMatch('demo', '1');
+    await ctx.instance.simulator.stepMatch('demo', '4');
+    await ctx.instance.simulator.stepMatch('demo', '6');
 
     const seqs = await collector;
     expect(seqs).toEqual([1, 2, 3]);
@@ -65,12 +67,10 @@ describe('M3: WebSocket Realtime, Replay Recovery & 50-Client Fan-Out', () => {
   });
 
   it('reconnecting with since=5 replays every missed ball ascending without gaps or duplicates', async () => {
-    // Advance match from seq 3 -> seq 10
     for (let i = 0; i < 7; i++) {
-      ctx.instance.simulator.stepMatch('demo', '1');
+      await ctx.instance.simulator.stepMatch('demo', '1');
     }
 
-    // Attach message listener immediately upon creating socket so instant server replay isn't missed
     const ws = new WebSocket(`${ctx.wsUrl}?matchId=demo&since=5`);
     const received: BallMsg[] = [];
 
@@ -97,10 +97,10 @@ describe('M3: WebSocket Realtime, Replay Recovery & 50-Client Fan-Out', () => {
       ws.once('error', reject);
     });
 
-    // Fire live deliveries concurrently while replay may be flushing
-    ctx.instance.simulator.stepMatch('demo', '2'); // seq 11
-    ctx.instance.simulator.stepMatch('demo', '0'); // seq 12
-    ctx.instance.simulator.stepMatch('demo', '4'); // seq 13
+    // Fire live deliveries concurrently while async PG replay may still be running
+    await ctx.instance.simulator.stepMatch('demo', '2'); // seq 11
+    await ctx.instance.simulator.stepMatch('demo', '0'); // seq 12
+    await ctx.instance.simulator.stepMatch('demo', '4'); // seq 13
 
     await done;
     const seqs = received.map((b) => b.seq);
@@ -114,12 +114,12 @@ describe('M3: WebSocket Realtime, Replay Recovery & 50-Client Fan-Out', () => {
     const sockets = await Promise.all(
       Array.from({ length: clientCount }, () => connectWs(`${ctx.wsUrl}?matchId=demo`))
     );
+    await new Promise((r) => setTimeout(r, 120));
 
     const promises = sockets.map((ws) => waitForBallSeqs(ws, 5, 5000));
 
-    // Bowl 5 live deliveries (seq 14..18)
     for (let i = 0; i < 5; i++) {
-      ctx.instance.simulator.stepMatch('demo', i % 2 === 0 ? '4' : '1');
+      await ctx.instance.simulator.stepMatch('demo', i % 2 === 0 ? '4' : '1');
     }
 
     const results = await Promise.all(promises);

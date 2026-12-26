@@ -10,7 +10,7 @@ export interface UserRow {
   email: string;
   password_hash: string;
   role: UserRole;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface PublicUser {
@@ -31,7 +31,7 @@ export interface MatchRow {
   runs: number;
   wickets: number;
   legal_balls: number;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface MatchStateRow {
@@ -48,8 +48,8 @@ export interface MatchStateRow {
   innings_one_team: string | null;
   overs_per_innings: number;
   last_result: string | null;
-  paused: number;
-  updated_at: string;
+  paused: boolean;
+  updated_at: string | Date;
 }
 
 export interface BallRow {
@@ -63,12 +63,12 @@ export interface BallRow {
   extras: number;
   extra_type: ExtraType;
   total_runs: number;
-  is_wicket: number;
-  is_legal: number;
+  is_wicket: boolean;
+  is_legal: boolean;
   batter: string;
   bowler: string;
   dismissal_type: string | null;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface BallApiItem {
@@ -114,7 +114,7 @@ export interface CommentaryRow {
   id: string;
   ball_id: string;
   text: string;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface PredictionRow {
@@ -126,8 +126,8 @@ export interface PredictionRow {
   bucket: PredictionBucket;
   points: number;
   actual_runs: number | null;
-  scored: number;
-  created_at: string;
+  scored: boolean;
+  created_at: string | Date;
 }
 
 export interface ChatMessageRow {
@@ -135,7 +135,7 @@ export interface ChatMessageRow {
   user_id: string;
   match_id: string;
   text: string;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface BatterStats {

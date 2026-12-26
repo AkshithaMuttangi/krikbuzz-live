@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadConfig, type AppConfig } from './config.js';
-import { createDatabase, type DbInstance } from './db.js';
+import { createDatabase, initDatabase, type DbInstance } from './db.js';
 import { createWsHub, type WsHub } from './ws.js';
 import { createAiService, type AiService } from './ai.js';
 import { createMatchSimulator, type MatchSimulator } from './simulator.js';
@@ -22,9 +22,14 @@ export interface AppInstance {
   close: () => Promise<void>;
 }
 
-export function createApp(overrides: Partial<AppConfig> = {}): AppInstance {
-  const config = loadConfig(overrides);
-  const db = createDatabase(config);
+export async function createApp(
+  overrides: Partial<AppConfig> = {},
+  injectedDb?: DbInstance
+): Promise<AppInstance> {
+  const config = loadConfig(overrides, { requireDatabaseUrl: !injectedDb });
+  const db = injectedDb
+    ? (await initDatabase(injectedDb, config), injectedDb)
+    : await createDatabase(config);
   const app = express();
 
   const allowedOrigins = config.corsOrigin
@@ -62,7 +67,7 @@ export function createApp(overrides: Partial<AppConfig> = {}): AppInstance {
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
     });
-    db.close();
+    await db.close();
   }
 
   return { app, server, db, wsHub, ai, simulator, config, close };
@@ -74,27 +79,34 @@ function isMainModule(): boolean {
 }
 
 if (isMainModule()) {
-  const instance = createApp();
-  instance.server.listen(instance.config.port, () => {
-    console.log(
-      `[krikbuzz] server listening on http://localhost:${instance.config.port} (ws://localhost:${instance.config.port}/ws)`
-    );
-    console.log(
-      `[krikbuzz] AI provider: ${instance.ai.isGeminiConfigured ? `Gemini (${instance.ai.model})` : 'Deterministic fallback (set GEMINI_API_KEY in .env to enable Gemini)'}`
-    );
-    console.log(`[krikbuzz] SQLite DB: ${instance.config.dbPath}`);
-    if (instance.config.simEnabled) {
-      // Immediately ensure there's live momentum, then tick every SIM_INTERVAL_MS
-      instance.simulator.start();
-      console.log(`[krikbuzz] Demo match simulator started (interval: ${instance.simulator.getIntervalMs()}ms)`);
-    }
-  });
+  createApp()
+    .then((instance) => {
+      instance.server.listen(instance.config.port, () => {
+        console.log(
+          `[krikbuzz] server listening on http://localhost:${instance.config.port} (ws://localhost:${instance.config.port}/ws)`
+        );
+        console.log(
+          `[krikbuzz] AI provider: ${instance.ai.isGeminiConfigured ? `Gemini (${instance.ai.model})` : 'Deterministic fallback (set GEMINI_API_KEY in .env to enable Gemini)'}`
+        );
+        console.log(`[krikbuzz] PostgreSQL DB: ${instance.db.label}`);
+        if (instance.config.simEnabled) {
+          instance.simulator.start();
+          console.log(
+            `[krikbuzz] Demo match simulator started (interval: ${instance.simulator.getIntervalMs()}ms)`
+          );
+        }
+      });
 
-  const shutdown = async () => {
-    console.log('\n[krikbuzz] shutting down...');
-    await instance.close();
-    process.exit(0);
-  };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+      const shutdown = async () => {
+        console.log('\n[krikbuzz] shutting down...');
+        await instance.close();
+        process.exit(0);
+      };
+      process.on('SIGINT', shutdown);
+      process.on('SIGTERM', shutdown);
+    })
+    .catch((err) => {
+      console.error('[krikbuzz] failed to start:', err instanceof Error ? err.message : err);
+      process.exit(1);
+    });
 }

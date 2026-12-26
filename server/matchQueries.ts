@@ -1,50 +1,76 @@
-import type { DbInstance } from './db.js';
-import { calculateRunRate, calculateStrikeRate, formatOvers, getCurrentOverIndex, getInningsCycleInfo } from './cricketRules.js';
-import type { BallApiItem, BallRow, BatterStats, BowlerStats, MatchRow, MatchStateRow, MatchSummary } from './types.js';
+import { toIsoString, type DbInstance } from './db.js';
+import {
+  calculateRunRate,
+  calculateStrikeRate,
+  formatOvers,
+  getCurrentOverIndex,
+  getInningsCycleInfo,
+} from './cricketRules.js';
+import type {
+  BallApiItem,
+  BallRow,
+  BatterStats,
+  BowlerStats,
+  MatchRow,
+  MatchStateRow,
+  MatchSummary,
+} from './types.js';
 
 export function mapBallRow(row: BallRow & { commentary?: string | null }): BallApiItem {
   return {
     id: row.id,
-    seq: row.seq,
+    seq: Number(row.seq),
     matchId: row.match_id,
-    innings: row.innings,
-    over: row.over_number,
-    ball: row.ball_number,
-    runs: row.runs,
-    extras: row.extras,
+    innings: Number(row.innings),
+    over: Number(row.over_number),
+    ball: Number(row.ball_number),
+    runs: Number(row.runs),
+    extras: Number(row.extras),
     extraType: row.extra_type,
-    totalRuns: row.total_runs,
+    totalRuns: Number(row.total_runs),
     isWicket: Boolean(row.is_wicket),
     isLegal: Boolean(row.is_legal),
     batter: row.batter,
     bowler: row.bowler,
     dismissalType: row.dismissal_type,
     commentary: row.commentary ?? null,
-    createdAt: row.created_at,
+    createdAt: toIsoString(row.created_at),
   };
 }
 
-export function getMatchSummary(
+export async function getMatchSummary(
   db: DbInstance,
   matchId: string,
   simIntervalMs: number
-): MatchSummary | null {
-  const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(matchId) as MatchRow | undefined;
+): Promise<MatchSummary | null> {
+  const matchRes = await db.query<MatchRow>('SELECT * FROM matches WHERE id = $1', [matchId]);
+  const match = matchRes.rows[0];
   if (!match) return null;
 
-  const state = db.prepare('SELECT * FROM match_state WHERE match_id = ?').get(matchId) as MatchStateRow | undefined;
-  const maxSeqRow = db
-    .prepare('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = ?')
-    .get(matchId) as { max_seq: number };
+  const stateRes = await db.query<MatchStateRow>('SELECT * FROM match_state WHERE match_id = $1', [
+    matchId,
+  ]);
+  const state = stateRes.rows[0];
 
-  const { displayInnings, cycle } = getInningsCycleInfo(match.current_innings);
+  const maxSeqRes = await db.query<{ max_seq: string | number }>(
+    'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = $1',
+    [matchId]
+  );
+  const lastSeq = Number(maxSeqRes.rows[0]?.max_seq ?? 0);
+
+  const currentInnings = Number(match.current_innings);
+  const runs = Number(match.runs);
+  const wickets = Number(match.wickets);
+  const legalBalls = Number(match.legal_balls);
+  const { displayInnings, cycle } = getInningsCycleInfo(currentInnings);
+
   const inningsOneSummary =
     state && state.innings_one_runs !== null && state.innings_one_team
       ? {
           team: state.innings_one_team,
-          runs: state.innings_one_runs,
-          wickets: state.innings_one_wickets ?? 0,
-          overs: formatOvers(state.innings_one_legal_balls ?? 0),
+          runs: Number(state.innings_one_runs),
+          wickets: Number(state.innings_one_wickets ?? 0),
+          overs: formatOvers(Number(state.innings_one_legal_balls ?? 0)),
         }
       : null;
 
@@ -53,47 +79,54 @@ export function getMatchSummary(
     teamA: match.team_a,
     teamB: match.team_b,
     status: match.status,
-    currentInnings: match.current_innings,
+    currentInnings,
     displayInnings,
     cycle,
     battingTeam: match.batting_team,
     bowlingTeam: match.bowling_team,
-    runs: match.runs,
-    wickets: match.wickets,
-    legalBalls: match.legal_balls,
-    overs: formatOvers(match.legal_balls),
-    currentOverNumber: getCurrentOverIndex(match.legal_balls),
-    runRate: calculateRunRate(match.runs, match.legal_balls),
-    oversPerInnings: state?.overs_per_innings ?? 6,
-    target: state?.target ?? null,
+    runs,
+    wickets,
+    legalBalls,
+    overs: formatOvers(legalBalls),
+    currentOverNumber: getCurrentOverIndex(legalBalls),
+    runRate: calculateRunRate(runs, legalBalls),
+    oversPerInnings: Number(state?.overs_per_innings ?? 6),
+    target: state?.target !== null && state?.target !== undefined ? Number(state.target) : null,
     inningsOneSummary,
     lastResult: state?.last_result ?? null,
-    lastSeq: maxSeqRow.max_seq,
+    lastSeq,
     paused: Boolean(state?.paused),
     simIntervalMs,
-    createdAt: match.created_at,
+    createdAt: toIsoString(match.created_at),
   };
 }
 
-export function getInningsBattingStats(db: DbInstance, matchId: string, innings: number): BatterStats[] {
-  const state = db.prepare('SELECT striker, non_striker FROM match_state WHERE match_id = ?').get(matchId) as
-    | { striker: string; non_striker: string }
-    | undefined;
+export async function getInningsBattingStats(
+  db: DbInstance,
+  matchId: string,
+  innings: number
+): Promise<BatterStats[]> {
+  const stateRes = await db.query<{ striker: string; non_striker: string }>(
+    'SELECT striker, non_striker FROM match_state WHERE match_id = $1',
+    [matchId]
+  );
+  const state = stateRes.rows[0];
 
-  const rows = db
-    .prepare(`
-      SELECT batter, runs, extra_type, is_wicket, dismissal_type
-      FROM balls
-      WHERE match_id = ? AND innings = ?
-      ORDER BY seq ASC
-    `)
-    .all(matchId, innings) as Array<{
+  const rowsRes = await db.query<{
     batter: string;
     runs: number;
     extra_type: string | null;
-    is_wicket: number;
+    is_wicket: boolean;
     dismissal_type: string | null;
-  }>;
+  }>(
+    `
+      SELECT batter, runs, extra_type, is_wicket, dismissal_type
+      FROM balls
+      WHERE match_id = $1 AND innings = $2
+      ORDER BY seq ASC
+    `,
+    [matchId, innings]
+  );
 
   const map = new Map<string, BatterStats>();
 
@@ -116,15 +149,15 @@ export function getInningsBattingStats(db: DbInstance, matchId: string, innings:
     return entry;
   }
 
-  for (const r of rows) {
+  for (const r of rowsRes.rows) {
+    const runs = Number(r.runs);
     const entry = ensure(r.batter);
-    // Wides do not count as balls faced by batter
     if (r.extra_type !== 'wide') {
       entry.balls += 1;
     }
-    entry.runs += r.runs;
-    if (r.runs === 4) entry.fours += 1;
-    if (r.runs === 6) entry.sixes += 1;
+    entry.runs += runs;
+    if (runs === 4) entry.fours += 1;
+    if (runs === 6) entry.sixes += 1;
     if (r.is_wicket) {
       entry.isOut = true;
       entry.dismissal = r.dismissal_type ?? 'out';
@@ -142,26 +175,31 @@ export function getInningsBattingStats(db: DbInstance, matchId: string, innings:
   }));
 }
 
-export function getInningsBowlingStats(db: DbInstance, matchId: string, innings: number): BowlerStats[] {
-  const rows = db
-    .prepare(`
-      SELECT bowler, runs, extras, extra_type, is_wicket, is_legal
-      FROM balls
-      WHERE match_id = ? AND innings = ?
-      ORDER BY seq ASC
-    `)
-    .all(matchId, innings) as Array<{
+export async function getInningsBowlingStats(
+  db: DbInstance,
+  matchId: string,
+  innings: number
+): Promise<BowlerStats[]> {
+  const rowsRes = await db.query<{
     bowler: string;
     runs: number;
     extras: number;
     extra_type: string | null;
-    is_wicket: number;
-    is_legal: number;
-  }>;
+    is_wicket: boolean;
+    is_legal: boolean;
+  }>(
+    `
+      SELECT bowler, runs, extras, extra_type, is_wicket, is_legal
+      FROM balls
+      WHERE match_id = $1 AND innings = $2
+      ORDER BY seq ASC
+    `,
+    [matchId, innings]
+  );
 
   const map = new Map<string, BowlerStats>();
 
-  for (const r of rows) {
+  for (const r of rowsRes.rows) {
     let entry = map.get(r.bowler);
     if (!entry) {
       entry = {
@@ -178,11 +216,10 @@ export function getInningsBowlingStats(db: DbInstance, matchId: string, innings:
     }
 
     if (r.is_legal) entry.legalBalls += 1;
-    // Byes and leg-byes are NOT charged to the bowler
     if (r.extra_type === 'bye' || r.extra_type === 'leg_bye') {
-      // no runs charged to bowler
+      // not charged to bowler
     } else {
-      entry.runsConceded += r.runs + r.extras;
+      entry.runsConceded += Number(r.runs) + Number(r.extras);
     }
     if (r.extra_type === 'wide') entry.wides += 1;
     if (r.extra_type === 'no_ball') entry.noBalls += 1;
@@ -198,18 +235,20 @@ export function getInningsBowlingStats(db: DbInstance, matchId: string, innings:
   }));
 }
 
-export function getMatchDetail(db: DbInstance, matchId: string, simIntervalMs: number) {
-  const summary = getMatchSummary(db, matchId, simIntervalMs);
+export async function getMatchDetail(db: DbInstance, matchId: string, simIntervalMs: number) {
+  const summary = await getMatchSummary(db, matchId, simIntervalMs);
   if (!summary) return null;
 
-  const state = db.prepare('SELECT * FROM match_state WHERE match_id = ?').get(matchId) as MatchStateRow;
-  const battingStats = getInningsBattingStats(db, matchId, summary.currentInnings);
-  const bowlingStats = getInningsBowlingStats(db, matchId, summary.currentInnings);
+  const stateRes = await db.query<MatchStateRow>('SELECT * FROM match_state WHERE match_id = $1', [
+    matchId,
+  ]);
+  const state = stateRes.rows[0];
+  const battingStats = await getInningsBattingStats(db, matchId, summary.currentInnings);
+  const bowlingStats = await getInningsBowlingStats(db, matchId, summary.currentInnings);
 
   const currentBatters = battingStats.filter(
     (b) => b.name === state.striker || b.name === state.non_striker
   );
-  // Ensure striker is first
   currentBatters.sort((a, b) => (a.onStrike === b.onStrike ? 0 : a.onStrike ? -1 : 1));
 
   const currentBowler = bowlingStats.find((b) => b.name === state.current_bowler) ?? {
@@ -223,31 +262,31 @@ export function getMatchDetail(db: DbInstance, matchId: string, simIntervalMs: n
     noBalls: 0,
   };
 
-  const recentRows = db
-    .prepare(`
+  const recentRes = await db.query<BallRow & { commentary: string | null }>(
+    `
       SELECT b.*, c.text AS commentary
       FROM balls b
       LEFT JOIN commentary c ON c.ball_id = b.id
-      WHERE b.match_id = ?
+      WHERE b.match_id = $1
       ORDER BY b.seq DESC
       LIMIT 30
-    `)
-    .all(matchId) as Array<BallRow & { commentary: string | null }>;
+    `,
+    [matchId]
+  );
 
-  const recentBalls = recentRows.map(mapBallRow);
+  const recentBalls = recentRes.rows.map(mapBallRow);
   const lastSix = [...recentBalls].slice(0, 6).reverse();
 
-  const currentOverRows = db
-    .prepare(`
+  const currentOverRes = await db.query<BallRow & { commentary: string | null }>(
+    `
       SELECT b.*, c.text AS commentary
       FROM balls b
       LEFT JOIN commentary c ON c.ball_id = b.id
-      WHERE b.match_id = ? AND b.innings = ? AND b.over_number = ?
+      WHERE b.match_id = $1 AND b.innings = $2 AND b.over_number = $3
       ORDER BY b.seq ASC
-    `)
-    .all(matchId, summary.currentInnings, summary.currentOverNumber) as Array<
-    BallRow & { commentary: string | null }
-  >;
+    `,
+    [matchId, summary.currentInnings, summary.currentOverNumber]
+  );
 
   return {
     match: summary,
@@ -256,7 +295,7 @@ export function getMatchDetail(db: DbInstance, matchId: string, simIntervalMs: n
     battingCard: battingStats,
     bowlingCard: bowlingStats,
     lastSix,
-    currentOver: currentOverRows.map(mapBallRow),
+    currentOver: currentOverRes.rows.map(mapBallRow),
     recentBalls,
   };
 }
@@ -268,27 +307,27 @@ export interface GroundedAnswerResult {
 }
 
 /**
- * Queries SQLite directly for verified match facts matching the user's question.
+ * Queries PostgreSQL directly for verified match facts matching the user's question.
  * Returns `supported: false` when the question asks for something outside match data
  * or when there isn't enough persisted data yet.
  */
-export function extractGroundedFacts(
+export async function extractGroundedFacts(
   db: DbInstance,
   matchId: string,
   question: string,
   simIntervalMs: number
-): GroundedAnswerResult {
+): Promise<GroundedAnswerResult> {
   const q = question.trim().toLowerCase();
-  const summary = getMatchSummary(db, matchId, simIntervalMs);
+  const summary = await getMatchSummary(db, matchId, simIntervalMs);
   if (!summary) {
     return { supported: false, answer: 'I do not have enough match data for that match.', facts: {} };
   }
 
-  const totalBallsRow = db
-    .prepare('SELECT COUNT(*) AS cnt FROM balls WHERE match_id = ?')
-    .get(matchId) as { cnt: number };
-
-  if (totalBallsRow.cnt === 0) {
+  const totalBallsRes = await db.query<{ cnt: string | number }>(
+    'SELECT COUNT(*) AS cnt FROM balls WHERE match_id = $1',
+    [matchId]
+  );
+  if (Number(totalBallsRes.rows[0]?.cnt ?? 0) === 0) {
     return {
       supported: false,
       answer: 'I do not have enough match data yet because no deliveries have been bowled.',
@@ -300,32 +339,34 @@ export function extractGroundedFacts(
   if (
     /last\s+(ball|delivery)|previous\s+(ball|delivery)|what\s+just\s+happened|latest\s+(ball|delivery)/.test(q)
   ) {
-    const last = db
-      .prepare('SELECT * FROM balls WHERE match_id = ? ORDER BY seq DESC LIMIT 1')
-      .get(matchId) as BallRow | undefined;
+    const lastRes = await db.query<BallRow>(
+      'SELECT * FROM balls WHERE match_id = $1 ORDER BY seq DESC LIMIT 1',
+      [matchId]
+    );
+    const last = lastRes.rows[0];
     if (!last) {
       return { supported: false, answer: 'I do not have enough match data for the last delivery.', facts: {} };
     }
     const facts = {
       type: 'last_delivery',
-      seq: last.seq,
-      innings: last.innings,
-      over: last.over_number,
-      ball: last.ball_number,
+      seq: Number(last.seq),
+      innings: Number(last.innings),
+      over: Number(last.over_number),
+      ball: Number(last.ball_number),
       batter: last.batter,
       bowler: last.bowler,
-      runs: last.runs,
-      extras: last.extras,
+      runs: Number(last.runs),
+      extras: Number(last.extras),
       extraType: last.extra_type,
-      totalRuns: last.total_runs,
+      totalRuns: Number(last.total_runs),
       isWicket: Boolean(last.is_wicket),
       dismissalType: last.dismissal_type,
     };
     const event = last.is_wicket
       ? `WICKET (${last.dismissal_type ?? 'out'})`
       : last.extra_type
-        ? `${last.total_runs} run(s) (${last.extra_type.replace('_', ' ')})`
-        : `${last.runs} run(s)`;
+        ? `${Number(last.total_runs)} run(s) (${last.extra_type.replace('_', ' ')})`
+        : `${Number(last.runs)} run(s)`;
     return {
       supported: true,
       answer: `On the last delivery (over ${last.over_number}.${last.ball_number}), ${last.bowler} bowled to ${last.batter}: ${event}.`,
@@ -335,18 +376,19 @@ export function extractGroundedFacts(
 
   // 2. Runs in previous over / last over
   if (/(previous|last|completed)\s+over/.test(q)) {
-    const completedOver = db
-      .prepare(`
-        SELECT innings, over_number, SUM(total_runs) AS total_runs,
-               SUM(is_wicket) AS wickets, COUNT(*) AS deliveries
+    const completedRes = await db.query<{ innings: number; over_number: number }>(
+      `
+        SELECT innings, over_number
         FROM balls
-        WHERE match_id = ? AND is_legal = 1
+        WHERE match_id = $1 AND is_legal = TRUE
         GROUP BY innings, over_number
         HAVING COUNT(*) >= 6
         ORDER BY innings DESC, over_number DESC
         LIMIT 1
-      `)
-      .get(matchId) as { innings: number; over_number: number; total_runs: number; wickets: number } | undefined;
+      `,
+      [matchId]
+    );
+    const completedOver = completedRes.rows[0];
 
     if (!completedOver) {
       return {
@@ -356,63 +398,75 @@ export function extractGroundedFacts(
       };
     }
 
-    // Re-sum including extras/illegal deliveries in that exact over!
-    const exactOver = db
-      .prepare(`
+    const exactRes = await db.query<{
+      total_runs: string | number;
+      wickets: string | number;
+      deliveries: string | number;
+    }>(
+      `
         SELECT COALESCE(SUM(total_runs), 0) AS total_runs,
-               COALESCE(SUM(is_wicket), 0) AS wickets,
+               COALESCE(COUNT(*) FILTER (WHERE is_wicket), 0) AS wickets,
                COUNT(*) AS deliveries
         FROM balls
-        WHERE match_id = ? AND innings = ? AND over_number = ?
-      `)
-      .get(matchId, completedOver.innings, completedOver.over_number) as {
-      total_runs: number;
-      wickets: number;
-      deliveries: number;
-    };
+        WHERE match_id = $1 AND innings = $2 AND over_number = $3
+      `,
+      [matchId, completedOver.innings, completedOver.over_number]
+    );
+    const exactOver = exactRes.rows[0];
+    const totalRuns = Number(exactOver.total_runs);
+    const wickets = Number(exactOver.wickets);
+    const deliveries = Number(exactOver.deliveries);
 
     const facts = {
       type: 'previous_over',
-      innings: completedOver.innings,
-      overNumber: completedOver.over_number,
-      displayOver: completedOver.over_number + 1,
-      totalRuns: exactOver.total_runs,
-      wickets: exactOver.wickets,
-      deliveries: exactOver.deliveries,
+      innings: Number(completedOver.innings),
+      overNumber: Number(completedOver.over_number),
+      displayOver: Number(completedOver.over_number) + 1,
+      totalRuns,
+      wickets,
+      deliveries,
     };
     return {
       supported: true,
-      answer: `In the previous completed over (over ${completedOver.over_number + 1} of innings ${completedOver.innings}), ${exactOver.total_runs} runs were scored with ${exactOver.wickets} wicket(s).`,
+      answer: `In the previous completed over (over ${Number(completedOver.over_number) + 1} of innings ${completedOver.innings}), ${totalRuns} runs were scored with ${wickets} wicket(s).`,
       facts,
     };
   }
 
   // 3. Top scorer / highest run scorer
   if (/top\s*scorer|highest\s*(run|scorer)|most\s*runs|leading\s*scorer/.test(q)) {
-    const row = db
-      .prepare(`
+    const res = await db.query<{
+      name: string;
+      runs: string | number;
+      balls: string | number;
+      fours: string | number;
+      sixes: string | number;
+    }>(
+      `
         SELECT batter AS name,
-               SUM(runs) AS runs,
-               SUM(CASE WHEN extra_type != 'wide' OR extra_type IS NULL THEN 1 ELSE 0 END) AS balls,
-               SUM(CASE WHEN runs = 4 THEN 1 ELSE 0 END) AS fours,
-               SUM(CASE WHEN runs = 6 THEN 1 ELSE 0 END) AS sixes
+               COALESCE(SUM(runs), 0) AS runs,
+               COUNT(*) FILTER (WHERE extra_type IS DISTINCT FROM 'wide') AS balls,
+               COUNT(*) FILTER (WHERE runs = 4) AS fours,
+               COUNT(*) FILTER (WHERE runs = 6) AS sixes
         FROM balls
-        WHERE match_id = ? AND innings = ?
+        WHERE match_id = $1 AND innings = $2
         GROUP BY batter
         ORDER BY runs DESC, balls ASC
         LIMIT 1
-      `)
-      .get(matchId, summary.currentInnings) as {
-      name: string;
-      runs: number;
-      balls: number;
-      fours: number;
-      sixes: number;
-    } | undefined;
-
-    if (!row) {
+      `,
+      [matchId, summary.currentInnings]
+    );
+    const raw = res.rows[0];
+    if (!raw) {
       return { supported: false, answer: 'I do not have enough batting data yet to identify a top scorer.', facts: {} };
     }
+    const row = {
+      name: raw.name,
+      runs: Number(raw.runs),
+      balls: Number(raw.balls),
+      fours: Number(raw.fours),
+      sixes: Number(raw.sixes),
+    };
     return {
       supported: true,
       answer: `The top scorer in the current innings for ${summary.battingTeam} is ${row.name} with ${row.runs} run${row.runs === 1 ? '' : 's'} off ${row.balls} ball${row.balls === 1 ? '' : 's'} (${row.fours} four${row.fours === 1 ? '' : 's'}, ${row.sixes} six${row.sixes === 1 ? '' : 'es'}).`,
@@ -422,26 +476,28 @@ export function extractGroundedFacts(
 
   // 4. Most wickets / top bowler
   if (/most\s*wickets|top\s*bowler|best\s*bowler|leading\s*wicket/.test(q)) {
-    const row = db
-      .prepare(`
+    const res = await db.query<{
+      name: string;
+      wickets: string | number;
+      runs_conceded: string | number;
+      legal_balls: string | number;
+    }>(
+      `
         SELECT bowler AS name,
-               SUM(CASE WHEN is_wicket = 1 AND (extra_type IS NULL OR extra_type NOT IN ('bye', 'leg_bye')) THEN 1 ELSE 0 END) AS wickets,
-               SUM(CASE WHEN extra_type IN ('bye', 'leg_bye') THEN 0 ELSE total_runs END) AS runs_conceded,
-               SUM(is_legal) AS legal_balls
+               COUNT(*) FILTER (WHERE is_wicket AND (extra_type IS NULL OR extra_type NOT IN ('bye', 'leg_bye'))) AS wickets,
+               COALESCE(SUM(CASE WHEN extra_type IN ('bye', 'leg_bye') THEN 0 ELSE total_runs END), 0) AS runs_conceded,
+               COUNT(*) FILTER (WHERE is_legal) AS legal_balls
         FROM balls
-        WHERE match_id = ? AND innings = ?
+        WHERE match_id = $1 AND innings = $2
         GROUP BY bowler
         ORDER BY wickets DESC, runs_conceded ASC
         LIMIT 1
-      `)
-      .get(matchId, summary.currentInnings) as {
-      name: string;
-      wickets: number;
-      runs_conceded: number;
-      legal_balls: number;
-    } | undefined;
-
-    if (!row || row.wickets === 0) {
+      `,
+      [matchId, summary.currentInnings]
+    );
+    const raw = res.rows[0];
+    const wickets = Number(raw?.wickets ?? 0);
+    if (!raw || wickets === 0) {
       return {
         supported: true,
         answer: `No wickets have fallen yet in the current innings of ${summary.battingTeam}.`,
@@ -449,30 +505,34 @@ export function extractGroundedFacts(
       };
     }
 
+    const runsConceded = Number(raw.runs_conceded);
+    const legalBalls = Number(raw.legal_balls);
     return {
       supported: true,
-      answer: `${row.name} has taken the most wickets in the current innings with ${row.wickets} wicket(s) for ${row.runs_conceded} runs in ${formatOvers(row.legal_balls)} overs.`,
+      answer: `${raw.name} has taken the most wickets in the current innings with ${wickets} wicket(s) for ${runsConceded} runs in ${formatOvers(legalBalls)} overs.`,
       facts: {
         type: 'most_wickets',
         bowlingTeam: summary.bowlingTeam,
         innings: summary.currentInnings,
-        bowler: row.name,
-        wickets: row.wickets,
-        runsConceded: row.runs_conceded,
-        overs: formatOvers(row.legal_balls),
+        bowler: raw.name,
+        wickets,
+        runsConceded,
+        overs: formatOvers(legalBalls),
       },
     };
   }
 
   // 5. Who is currently batting / at the crease
   if (/currently\s*batting|who\s*is\s*batting|at\s*the\s*crease|current\s*batters?|on\s*strike/.test(q)) {
-    const state = db
-      .prepare('SELECT striker, non_striker, current_bowler FROM match_state WHERE match_id = ?')
-      .get(matchId) as { striker: string; non_striker: string; current_bowler: string } | undefined;
+    const stateRes = await db.query<{ striker: string; non_striker: string; current_bowler: string }>(
+      'SELECT striker, non_striker, current_bowler FROM match_state WHERE match_id = $1',
+      [matchId]
+    );
+    const state = stateRes.rows[0];
     if (!state) {
       return { supported: false, answer: 'I do not have enough match data for the current batters.', facts: {} };
     }
-    const battingStats = getInningsBattingStats(db, matchId, summary.currentInnings);
+    const battingStats = await getInningsBattingStats(db, matchId, summary.currentInnings);
     const s = battingStats.find((b) => b.name === state.striker);
     const ns = battingStats.find((b) => b.name === state.non_striker);
     const sRuns = s ? `${s.runs} (${s.balls})` : '0 (0)';
@@ -491,25 +551,39 @@ export function extractGroundedFacts(
   }
 
   // 6. Specific batter runs ("How many runs has <name> scored?")
-  const allBatters = db
-    .prepare('SELECT DISTINCT batter FROM balls WHERE match_id = ?')
-    .all(matchId) as Array<{ batter: string }>;
-  const matchedBatter = allBatters.find((b) => {
+  const allBattersRes = await db.query<{ batter: string }>(
+    'SELECT DISTINCT batter FROM balls WHERE match_id = $1',
+    [matchId]
+  );
+  const matchedBatter = allBattersRes.rows.find((b) => {
     const full = b.batter.toLowerCase();
     const parts = full.split(/[\s.]+/).filter((p) => p.length > 2);
     return q.includes(full) || parts.some((p) => q.includes(p));
   });
   if (matchedBatter && /(runs?|score|scored|batting|stat)/.test(q)) {
-    const row = db
-      .prepare(`
-        SELECT SUM(runs) AS runs,
-               SUM(CASE WHEN extra_type != 'wide' OR extra_type IS NULL THEN 1 ELSE 0 END) AS balls,
-               SUM(CASE WHEN runs = 4 THEN 1 ELSE 0 END) AS fours,
-               SUM(CASE WHEN runs = 6 THEN 1 ELSE 0 END) AS sixes
+    const res = await db.query<{
+      runs: string | number;
+      balls: string | number;
+      fours: string | number;
+      sixes: string | number;
+    }>(
+      `
+        SELECT COALESCE(SUM(runs), 0) AS runs,
+               COUNT(*) FILTER (WHERE extra_type IS DISTINCT FROM 'wide') AS balls,
+               COUNT(*) FILTER (WHERE runs = 4) AS fours,
+               COUNT(*) FILTER (WHERE runs = 6) AS sixes
         FROM balls
-        WHERE match_id = ? AND batter = ?
-      `)
-      .get(matchId, matchedBatter.batter) as { runs: number; balls: number; fours: number; sixes: number };
+        WHERE match_id = $1 AND batter = $2
+      `,
+      [matchId, matchedBatter.batter]
+    );
+    const raw = res.rows[0];
+    const row = {
+      runs: Number(raw?.runs ?? 0),
+      balls: Number(raw?.balls ?? 0),
+      fours: Number(raw?.fours ?? 0),
+      sixes: Number(raw?.sixes ?? 0),
+    };
     return {
       supported: true,
       answer: `${matchedBatter.batter} has scored ${row.runs} run${row.runs === 1 ? '' : 's'} off ${row.balls} ball${row.balls === 1 ? '' : 's'} (${row.fours} four${row.fours === 1 ? '' : 's'}, ${row.sixes} six${row.sixes === 1 ? '' : 'es'}) in this match.`,
@@ -573,7 +647,7 @@ export function extractGroundedFacts(
   return {
     supported: false,
     answer:
-      'I do not have enough match data to answer that question. Try asking about the current score, run rate, wickets fallen, top scorer, current batters, most wickets, a batter\'s runs, the previous over, or the last delivery.',
+      "I do not have enough match data to answer that question. Try asking about the current score, run rate, wickets fallen, top scorer, current batters, most wickets, a batter's runs, the previous over, or the last delivery.",
     facts: { type: 'unsupported' },
   };
 }

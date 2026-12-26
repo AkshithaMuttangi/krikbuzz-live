@@ -55,8 +55,7 @@ describe('M4: Predictions, Locking, Transactional Scoring & Leaderboard', () => 
   });
 
   it('locks predictions once the first delivery of target over begins (409)', async () => {
-    // Bowl 1 ball into over 0
-    ctx.instance.simulator.stepMatch('demo', '4');
+    await ctx.instance.simulator.stepMatch('demo', '4');
 
     const late = await request(ctx.instance.app)
       .post('/api/matches/demo/predictions')
@@ -66,25 +65,22 @@ describe('M4: Predictions, Locking, Transactional Scoring & Leaderboard', () => 
   });
 
   it('scores exact=10, adjacent=3, incorrect=0 including extras and prevents double scoring', async () => {
-    // Over 0 currently has 4 runs (1 legal ball). Add wide (+1), 1 (+1), 1 (+1), 1 (+1), 0, 0 => total 8 runs (bucket "6-10")
-    ctx.instance.simulator.stepMatch('demo', 'wide'); // 5 total
-    ctx.instance.simulator.stepMatch('demo', '1');    // 6
-    ctx.instance.simulator.stepMatch('demo', '1');    // 7
-    ctx.instance.simulator.stepMatch('demo', '1');    // 8
-    ctx.instance.simulator.stepMatch('demo', 'dot');  // 8
-    ctx.instance.simulator.stepMatch('demo', 'dot');  // 8 (completes over 0 and auto-scores!)
+    await ctx.instance.simulator.stepMatch('demo', 'wide'); // 5 total
+    await ctx.instance.simulator.stepMatch('demo', '1');    // 6
+    await ctx.instance.simulator.stepMatch('demo', '1');    // 7
+    await ctx.instance.simulator.stepMatch('demo', '1');    // 8
+    await ctx.instance.simulator.stepMatch('demo', 'dot');  // 8
+    await ctx.instance.simulator.stepMatch('demo', 'dot');  // 8 (completes over 0 & auto-scores)
 
-    // Attempting to score over 0 a second time must affect 0 rows
-    const secondPass = scoreCompletedOver(ctx.instance.db, 'demo', 1, 0);
+    const secondPass = await scoreCompletedOver(ctx.instance.db, 'demo', 1, 0);
     expect(secondPass.scoredCount).toBe(0);
 
-    // Complete over 1 with 12 runs (six + six + 4 dots => bucket "11+"), so fanMiss ('0-5') gets 0 points
-    ctx.instance.simulator.stepMatch('demo', '6');
-    ctx.instance.simulator.stepMatch('demo', '6');
-    ctx.instance.simulator.stepMatch('demo', 'dot');
-    ctx.instance.simulator.stepMatch('demo', 'dot');
-    ctx.instance.simulator.stepMatch('demo', 'dot');
-    ctx.instance.simulator.stepMatch('demo', 'dot');
+    await ctx.instance.simulator.stepMatch('demo', '6');
+    await ctx.instance.simulator.stepMatch('demo', '6');
+    await ctx.instance.simulator.stepMatch('demo', 'dot');
+    await ctx.instance.simulator.stepMatch('demo', 'dot');
+    await ctx.instance.simulator.stepMatch('demo', 'dot');
+    await ctx.instance.simulator.stepMatch('demo', 'dot');
 
     const lbRes = await request(ctx.instance.app).get('/api/matches/demo/leaderboard');
     expect(lbRes.status).toBe(200);

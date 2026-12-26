@@ -1,6 +1,6 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Server as HttpServer, IncomingMessage } from 'node:http';
-import type { DbInstance } from './db.js';
+import { toIsoString, type DbInstance } from './db.js';
 import type { BallRow, BallWsEvent } from './types.js';
 
 interface ExtendedSocket extends WebSocket {
@@ -18,21 +18,21 @@ interface ClientSubscription {
 export function rowToBallWsEvent(row: BallRow): BallWsEvent {
   return {
     type: 'ball',
-    seq: row.seq,
+    seq: Number(row.seq),
     matchId: row.match_id,
-    innings: row.innings,
-    over: row.over_number,
-    ball: row.ball_number,
-    runs: row.runs,
-    extras: row.extras,
+    innings: Number(row.innings),
+    over: Number(row.over_number),
+    ball: Number(row.ball_number),
+    runs: Number(row.runs),
+    extras: Number(row.extras),
     extraType: row.extra_type,
-    totalRuns: row.total_runs,
+    totalRuns: Number(row.total_runs),
     isWicket: Boolean(row.is_wicket),
     isLegal: Boolean(row.is_legal),
     batter: row.batter,
     bowler: row.bowler,
     dismissalType: row.dismissal_type,
-    createdAt: row.created_at,
+    createdAt: toIsoString(row.created_at),
   };
 }
 
@@ -47,10 +47,10 @@ function safeSend(ws: WebSocket, payload: unknown): boolean {
 }
 
 /**
- * WebSocket realtime hub implementing gapless, duplicate-free reconnect replay:
+ * WebSocket realtime hub implementing gapless, duplicate-free reconnect replay over async PostgreSQL:
  * 1. Parse `matchId` and `since` from query string.
- * 2. Register socket in `replaying = true` mode so incoming live balls are buffered.
- * 3. Read all persisted balls with `seq > since` ordered ASC by `seq`.
+ * 2. SYNCHRONOUSLY register socket in `replaying = true` mode BEFORE any await so concurrent live balls buffer.
+ * 3. Query PostgreSQL for all persisted balls with `seq > since` ordered ASC by `seq`.
  * 4. Stream missed balls, updating `lastSentSeq`.
  * 5. Flush buffered live events with `seq > lastSentSeq` in ASC order.
  * 6. Flip `replaying = false` for zero-gap, zero-duplicate live delivery.
@@ -78,6 +78,58 @@ export function createWsHub(server: HttpServer, db: DbInstance) {
     if (room) {
       room.delete(sub);
       if (room.size === 0) rooms.delete(sub.matchId);
+    }
+  }
+
+  async function replayAndPromote(sub: ClientSubscription, hasSince: boolean, sinceSeq: number): Promise<void> {
+    try {
+      if (hasSince) {
+        const res = await db.query<BallRow>(
+          `
+            SELECT id, match_id, seq, innings, over_number, ball_number,
+                   runs, extras, extra_type, total_runs, is_wicket, is_legal,
+                   batter, bowler, dismissal_type, created_at
+            FROM balls
+            WHERE match_id = $1 AND seq > $2
+            ORDER BY seq ASC
+          `,
+          [sub.matchId, sinceSeq]
+        );
+
+        for (const row of res.rows) {
+          if (sub.ws.readyState !== WebSocket.OPEN) break;
+          const seq = Number(row.seq);
+          if (seq <= sub.lastSentSeq) continue;
+          const evt = rowToBallWsEvent(row);
+          if (safeSend(sub.ws, evt)) {
+            sub.lastSentSeq = seq;
+          }
+        }
+      } else {
+        const res = await db.query<{ max_seq: string | number }>(
+          'SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = $1',
+          [sub.matchId]
+        );
+        sub.lastSentSeq = Number(res.rows[0]?.max_seq ?? 0);
+      }
+
+      // Flush buffered events accumulated during the async DB query (sorted ASC & deduplicated)
+      while (sub.buffer.length > 0 && sub.ws.readyState === WebSocket.OPEN) {
+        const sorted = sub.buffer.sort((a, b) => a.seq - b.seq);
+        sub.buffer = [];
+        for (const evt of sorted) {
+          if (sub.ws.readyState !== WebSocket.OPEN) break;
+          if (evt.seq <= sub.lastSentSeq) continue;
+          if (safeSend(sub.ws, evt)) {
+            sub.lastSentSeq = evt.seq;
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[ws] replay error:', err instanceof Error ? err.message : err);
+    } finally {
+      sub.replaying = false;
+      sub.buffer = [];
     }
   }
 
@@ -114,7 +166,7 @@ export function createWsHub(server: HttpServer, db: DbInstance) {
       lastSentSeq: hasSince ? sinceSeq : 0,
     };
 
-    // Step 2: Register and buffer before querying SQLite
+    // Register synchronously before starting async PostgreSQL replay
     addToRoom(sub);
 
     ws.on('pong', () => {
@@ -129,54 +181,7 @@ export function createWsHub(server: HttpServer, db: DbInstance) {
       removeClient(ws);
     });
 
-    try {
-      if (hasSince) {
-        // Step 3: Read all persisted balls strictly after `since` in ascending order
-        const missedRows = db
-          .prepare(`
-            SELECT id, match_id, seq, innings, over_number, ball_number,
-                   runs, extras, extra_type, total_runs, is_wicket, is_legal,
-                   batter, bowler, dismissal_type, created_at
-            FROM balls
-            WHERE match_id = ? AND seq > ?
-            ORDER BY seq ASC
-          `)
-          .all(matchId, sinceSeq) as BallRow[];
-
-        // Step 4: Replay missed balls in ascending sequence order
-        for (const row of missedRows) {
-          if (ws.readyState !== WebSocket.OPEN) break;
-          if (row.seq <= sub.lastSentSeq) continue;
-          const evt = rowToBallWsEvent(row);
-          if (safeSend(ws, evt)) {
-            sub.lastSentSeq = row.seq;
-          }
-        }
-      } else {
-        // Fresh client without `since`: start streaming from current latest seq
-        const row = db
-          .prepare('SELECT COALESCE(MAX(seq), 0) AS max_seq FROM balls WHERE match_id = ?')
-          .get(matchId) as { max_seq: number } | undefined;
-        sub.lastSentSeq = row?.max_seq ?? 0;
-      }
-
-      // Step 5: Flush buffered live events, sorted ascending and deduplicated
-      if (sub.buffer.length > 0) {
-        const sorted = sub.buffer.sort((a, b) => a.seq - b.seq);
-        sub.buffer = [];
-        for (const evt of sorted) {
-          if (ws.readyState !== WebSocket.OPEN) break;
-          if (evt.seq <= sub.lastSentSeq) continue;
-          if (safeSend(ws, evt)) {
-            sub.lastSentSeq = evt.seq;
-          }
-        }
-      }
-    } finally {
-      // Step 6: Switch to live streaming
-      sub.replaying = false;
-      sub.buffer = [];
-    }
+    void replayAndPromote(sub, hasSince, sinceSeq);
   }
 
   wss.on('connection', handleConnection);
