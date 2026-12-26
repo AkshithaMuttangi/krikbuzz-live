@@ -56,14 +56,14 @@ export function AskPanel({ matchId, compact = false }: { matchId: string; compac
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Sparkles className="h-4 w-4 text-emerald-400" />
+            <Sparkles className="h-4 w-4 text-blue-400" />
             Ask the Match
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
             Strictly grounded in live PostgreSQL match facts — never invents stats.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 border border-sky-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-sky-300 shrink-0">
+        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-300 shrink-0">
           <Database className="h-3 w-3" /> SQL Grounded
         </span>
       </div>
@@ -76,7 +76,7 @@ export function AskPanel({ matchId, compact = false }: { matchId: string; compac
             type="button"
             disabled={loading}
             onClick={() => void askQuestion(q)}
-            className="rounded-full border border-slate-700/80 bg-slate-900/70 px-2.5 py-1 text-[11px] text-slate-300 hover:border-emerald-500/50 hover:text-emerald-200 transition cursor-pointer disabled:opacity-50"
+            className="rounded-full border border-[#263B5C]/90 bg-[#111C30]/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-blue-500/50 hover:text-blue-200 transition cursor-pointer disabled:opacity-50"
           >
             {q}
           </button>
@@ -119,15 +119,15 @@ export function AskPanel({ matchId, compact = false }: { matchId: string; compac
           {history.map((item, idx) => (
             <div
               key={`${idx}-${item.question}`}
-              className="rounded-xl border border-slate-800/90 bg-slate-900/70 p-3.5 space-y-1.5 animate-slide-in"
+              className="rounded-xl border border-[#263B5C]/75 bg-[#111C30]/80 p-3.5 space-y-1.5 animate-slide-in"
             >
-              <p className="text-xs font-semibold text-emerald-300">Q: {item.question}</p>
+              <p className="text-xs font-semibold text-blue-300">Q: {item.question}</p>
               <p className="text-sm text-slate-100 leading-relaxed">{item.response.answer}</p>
               <div className="flex items-center gap-2 pt-0.5 text-[10px] text-slate-500">
                 <span
                   className={`rounded px-1.5 py-0.5 font-semibold uppercase ${
                     item.response.supported
-                      ? 'bg-emerald-500/15 text-emerald-300'
+                      ? 'bg-blue-500/15 text-blue-300'
                       : 'bg-amber-500/15 text-amber-300'
                   }`}
                 >

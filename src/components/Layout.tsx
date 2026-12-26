@@ -34,30 +34,30 @@ export function Layout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#06090f] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#0B1220] text-slate-100">
       {/* Subtle radial atmosphere */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background:
-            'radial-gradient(circle at 18% 0%, rgba(16, 185, 129, 0.12), transparent 36%), radial-gradient(circle at 82% 8%, rgba(56, 189, 248, 0.08), transparent 32%), radial-gradient(circle at 50% 100%, rgba(249, 115, 22, 0.05), transparent 40%)',
+            'radial-gradient(circle at 18% 0%, rgba(37, 99, 235, 0.16), transparent 38%), radial-gradient(circle at 82% 8%, rgba(59, 130, 246, 0.09), transparent 34%), radial-gradient(circle at 50% 100%, rgba(29, 78, 216, 0.08), transparent 42%)',
         }}
       />
 
       {/* Top Header */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#06090f]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#263B5C]/65 bg-[#0B1220]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           {/* Brand */}
           <Link to="/" className="flex items-center gap-2.5 shrink-0 group">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 group-hover:bg-emerald-500/25 transition">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-400 group-hover:bg-blue-500/25 transition">
               <Activity className="h-5 w-5" />
             </div>
             <div className="flex flex-col leading-none">
               <span className="text-base font-extrabold tracking-tight text-white">
-                KRIKBUZZ <span className="text-emerald-400">LIVE</span>
+                KRIKBUZZ <span className="text-blue-400">LIVE</span>
               </span>
-              <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 live-dot" />
+              <span className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-blue-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-blue-400 live-dot" />
                 Live Match Engine
               </span>
             </div>
@@ -73,8 +73,8 @@ export function Layout({ children }: { children: ReactNode }) {
                   to={to}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                     active
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                      : 'text-slate-300 hover:bg-slate-800/70 hover:text-white border border-transparent'
+                      ? 'bg-blue-500/15 text-blue-300 border border-blue-500/30'
+                      : 'text-slate-300 hover:bg-[#14223B]/80 hover:text-white border border-transparent'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -90,9 +90,9 @@ export function Layout({ children }: { children: ReactNode }) {
               <>
                 <Link
                   to="/profile"
-                  className="flex items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-sm hover:border-emerald-500/40 transition"
+                  className="flex items-center gap-2 rounded-xl border border-[#263B5C]/90 bg-[#111C30]/90 px-3 py-1.5 text-sm hover:border-blue-500/40 transition"
                 >
-                  <UserIcon className="h-4 w-4 text-emerald-400" />
+                  <UserIcon className="h-4 w-4 text-blue-400" />
                   <span className="hidden sm:inline font-medium text-white max-w-[120px] truncate">
                     {user.name}
                   </span>
@@ -109,7 +109,7 @@ export function Layout({ children }: { children: ReactNode }) {
                     navigate('/login');
                   }}
                   title="Logout"
-                  className="flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition cursor-pointer"
+                  className="flex items-center justify-center rounded-xl border border-[#263B5C]/90 bg-[#111C30]/90 p-2 text-slate-300 hover:border-slate-500 hover:text-white transition cursor-pointer"
                   aria-label="Log out"
                 >
                   <LogOut className="h-4 w-4" />
@@ -138,7 +138,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Mobile bottom nav */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed bottom-0 inset-x-0 z-40 flex lg:hidden items-center justify-around border-t border-slate-800/90 bg-[#080d18]/95 backdrop-blur-md px-1 py-2"
+        className="fixed bottom-0 inset-x-0 z-40 flex lg:hidden items-center justify-around border-t border-[#263B5C]/75 bg-[#0B1220]/95 backdrop-blur-md px-1 py-2"
       >
         {NAV_ITEMS.slice(0, 5).map(({ to, label, icon: Icon }) => {
           const active = isActive(to);
@@ -147,7 +147,7 @@ export function Layout({ children }: { children: ReactNode }) {
               key={to}
               to={to}
               className={`flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[10px] font-medium transition ${
-                active ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+                active ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -158,7 +158,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Link
           to="/ask"
           className={`flex flex-col items-center gap-0.5 rounded-lg px-2.5 py-1 text-[10px] font-medium transition ${
-            isActive('/ask') ? 'text-emerald-400' : 'text-slate-400 hover:text-slate-200'
+            isActive('/ask') ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Sparkles className="h-4 w-4" />

@@ -61,12 +61,12 @@ export function ChatPanel({
 
   return (
     <section className="kb-card flex flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-[#263B5C]/65 px-5 py-3.5">
         <h2 className="flex items-center gap-2 text-base font-bold text-white">
-          <MessageSquare className="h-4 w-4 text-emerald-400" />
+          <MessageSquare className="h-4 w-4 text-blue-400" />
           Live Fan Chat
         </h2>
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-800 px-2.5 py-0.5 text-[10px] font-medium text-emerald-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#14223B] px-2.5 py-0.5 text-[10px] font-medium text-blue-300">
           <ShieldCheck className="h-3 w-3" /> AI Moderated
         </span>
       </div>
@@ -88,12 +88,12 @@ export function ChatPanel({
                 key={msg.id}
                 className={`rounded-xl border px-3 py-2 text-sm animate-slide-in ${
                   isMine
-                    ? 'border-emerald-500/30 bg-emerald-500/10'
-                    : 'border-slate-800/80 bg-slate-900/70'
+                    ? 'border-blue-500/30 bg-blue-500/10'
+                    : 'border-[#263B5C]/65 bg-[#111C30]/80'
                 }`}
               >
                 <div className="mb-0.5 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-emerald-300">{msg.user}</span>
+                  <span className="font-semibold text-blue-300">{msg.user}</span>
                   <span className="font-mono text-slate-500">{formatTime(msg.createdAt)}</span>
                 </div>
                 <p className="text-slate-100 break-words">{msg.text}</p>
@@ -104,7 +104,7 @@ export function ChatPanel({
         <div ref={listEndRef} />
       </div>
 
-      <div className="border-t border-slate-800/80 p-3 space-y-2">
+      <div className="border-t border-[#263B5C]/65 p-3 space-y-2">
         {error && (
           <p
             role="alert"
@@ -140,7 +140,7 @@ export function ChatPanel({
         ) : (
           <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
             <span>Sign in to join the live chat.</span>
-            <Link to="/login" className="text-emerald-400 font-semibold hover:underline">
+            <Link to="/login" className="text-blue-400 font-semibold hover:underline">
               Login
             </Link>
           </div>

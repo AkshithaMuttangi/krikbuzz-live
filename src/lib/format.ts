@@ -29,35 +29,35 @@ export function formatBallBadge(ball: BallItem): {
   if (ball.extraType === 'bye') {
     return {
       label: `${ball.extras}b`,
-      className: 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold',
+      className: 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold',
       title: 'Bye',
     };
   }
   if (ball.extraType === 'leg_bye') {
     return {
       label: `${ball.extras}lb`,
-      className: 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold',
+      className: 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 font-semibold',
       title: 'Leg-bye',
     };
   }
   if (ball.runs === 6) {
     return {
       label: '6',
-      className: 'bg-emerald-500 text-slate-950 font-bold ring-1 ring-emerald-300/70',
+      className: 'bg-[#2563EB] text-white font-bold ring-1 ring-[#60A5FA]/70',
       title: 'Six!',
     };
   }
   if (ball.runs === 4) {
     return {
       label: '4',
-      className: 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 font-bold',
+      className: 'bg-blue-500/20 text-blue-300 border border-blue-400/50 font-bold',
       title: 'Four!',
     };
   }
   if (ball.runs === 0) {
     return {
       label: '•',
-      className: 'bg-slate-800 text-slate-400 border border-slate-700 font-semibold',
+      className: 'bg-[#14223B] text-slate-400 border border-[#263B5C] font-semibold',
       title: 'Dot ball',
     };
   }

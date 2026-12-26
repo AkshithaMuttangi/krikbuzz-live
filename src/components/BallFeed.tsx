@@ -7,14 +7,14 @@ export function BallFeed({ balls, maxItems = 25 }: { balls: BallItem[]; maxItems
 
   return (
     <section className="kb-card flex flex-col">
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-[#263B5C]/65 px-5 py-3.5">
         <div>
           <h2 className="text-base font-bold text-white">Ball-by-Ball Commentary</h2>
           <p className="text-xs text-slate-400">
             Live deliveries stream immediately; AI commentary attaches asynchronously.
           </p>
         </div>
-        <span className="rounded-full bg-slate-800 px-2.5 py-1 font-mono text-[11px] text-slate-300">
+        <span className="rounded-full bg-[#14223B] px-2.5 py-1 font-mono text-[11px] text-slate-300">
           {items.length} balls
         </span>
       </div>
@@ -24,13 +24,13 @@ export function BallFeed({ balls, maxItems = 25 }: { balls: BallItem[]; maxItems
           Waiting for the simulator to bowl the first delivery...
         </div>
       ) : (
-        <ul className="divide-y divide-slate-800/60 max-h-[540px] overflow-y-auto">
+        <ul className="divide-y divide-[#263B5C]/50 max-h-[540px] overflow-y-auto">
           {items.map((ball) => {
             const badge = formatBallBadge(ball);
             return (
               <li
                 key={ball.seq}
-                className="flex items-start gap-3.5 px-5 py-3.5 hover:bg-slate-900/50 transition animate-slide-in"
+                className="flex items-start gap-3.5 px-5 py-3.5 hover:bg-[#111C30]/55 transition animate-slide-in"
               >
                 <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0">
                   <span
@@ -66,7 +66,7 @@ export function BallFeed({ balls, maxItems = 25 }: { balls: BallItem[]; maxItems
 
                   {ball.commentary ? (
                     <p className="flex items-start gap-1.5 text-xs leading-relaxed text-slate-300">
-                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/80" />
+                      <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-400/80" />
                       <span>{ball.commentary}</span>
                     </p>
                   ) : (

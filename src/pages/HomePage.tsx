@@ -41,17 +41,17 @@ export function HomePage() {
       <section className="kb-card p-6 sm:p-8 lg:p-10 relative overflow-hidden">
         <div
           className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-20 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #10b981, transparent 70%)' }}
+          style={{ background: 'radial-gradient(circle, #2563EB, transparent 70%)' }}
         />
 
         <div className="max-w-2xl space-y-4">
-          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 live-dot" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/35 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300">
+            <span className="h-2 w-2 rounded-full bg-blue-400 live-dot" />
             Real-Time Cricket Match Centre
           </span>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.1]">
             Every ball live.{' '}
-            <span className="text-emerald-400">Zero gaps.</span> Grounded AI.
+            <span className="text-blue-400">Zero gaps.</span> Grounded AI.
           </h1>
           <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
             Watch the always-live demo match with WebSocket replay recovery, instant AI ball
@@ -65,7 +65,7 @@ export function HomePage() {
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link to="/predictions" className="kb-btn-secondary">
-              <Target className="h-4 w-4 text-emerald-400" />
+              <Target className="h-4 w-4 text-blue-400" />
               Make a Prediction
             </Link>
           </div>
@@ -97,11 +97,11 @@ export function HomePage() {
               <Link
                 key={match.id}
                 to={`/match/${match.id}`}
-                className="kb-card p-5 space-y-4 hover:border-emerald-500/45 transition group block"
+                className="kb-card p-5 space-y-4 hover:border-blue-500/45 transition group block"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-0.5 text-[11px] font-bold uppercase text-emerald-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 live-dot" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 border border-blue-500/35 px-2.5 py-0.5 text-[11px] font-bold uppercase text-blue-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-400 live-dot" />
                     {match.paused ? 'Paused' : 'Live'}
                   </span>
                   <span className="font-mono text-[11px] text-slate-400">
@@ -112,15 +112,15 @@ export function HomePage() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-xs font-bold text-emerald-300">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/20 text-xs font-bold text-blue-300">
                         {teamInitials(match.battingTeam)}
                       </span>
-                      <span className="text-base font-bold text-white group-hover:text-emerald-300 transition">
+                      <span className="text-base font-bold text-white group-hover:text-blue-300 transition">
                         {match.battingTeam}
                       </span>
                     </div>
                     <div className="flex items-center gap-2.5 text-slate-400">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-300">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#14223B] text-xs font-bold text-slate-300">
                         {teamInitials(match.bowlingTeam)}
                       </span>
                       <span className="text-sm">{match.bowlingTeam}</span>
@@ -138,13 +138,13 @@ export function HomePage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-800/80 pt-3 text-xs text-slate-400">
+                <div className="flex items-center justify-between border-t border-[#263B5C]/65 pt-3 text-xs text-slate-400">
                   <span>
                     {match.target
                       ? `Target: ${match.target}`
                       : `Seq #${match.lastSeq} • ${match.oversPerInnings} overs/innings`}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-emerald-400">
+                  <span className="inline-flex items-center gap-1 font-semibold text-blue-400">
                     Enter Match Centre <ArrowRight className="h-3.5 w-3.5" />
                   </span>
                 </div>
@@ -185,9 +185,9 @@ export function HomePage() {
           <Link
             key={to}
             to={to}
-            className="kb-card p-4 space-y-2 hover:border-emerald-500/40 transition block"
+            className="kb-card p-4 space-y-2 hover:border-blue-500/40 transition block"
           >
-            <Icon className="h-5 w-5 text-emerald-400" />
+            <Icon className="h-5 w-5 text-blue-400" />
             <h3 className="text-sm font-bold text-white">{title}</h3>
             <p className="text-xs text-slate-400 leading-relaxed">{desc}</p>
           </Link>

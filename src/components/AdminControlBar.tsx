@@ -49,7 +49,7 @@ export function AdminControlBar({
           onClick={() => void sendAction({ action: 'step' }, 'Bowled 1 delivery')}
           className="kb-btn-secondary py-1.5 px-3 text-xs"
         >
-          <FastForward className="h-3.5 w-3.5 text-emerald-400" /> Step Ball
+          <FastForward className="h-3.5 w-3.5 text-blue-400" /> Step Ball
         </button>
         <button
           type="button"
@@ -96,7 +96,7 @@ export function AdminControlBar({
         >
           {match.paused ? (
             <>
-              <Play className="h-3.5 w-3.5 text-emerald-400" /> Resume
+              <Play className="h-3.5 w-3.5 text-blue-400" /> Resume
             </>
           ) : (
             <>

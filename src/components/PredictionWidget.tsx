@@ -87,16 +87,16 @@ export function PredictionWidget({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-bold text-white">
-            <Target className="h-4 w-4 text-emerald-400" />
+            <Target className="h-4 w-4 text-blue-400" />
             Over-Run Prediction
           </h2>
           <p className="mt-0.5 text-xs text-slate-400">
-            Exact = <span className="text-emerald-300 font-semibold">10 pts</span> • Adjacent ={' '}
-            <span className="text-sky-300 font-semibold">3 pts</span>
+            Exact = <span className="text-blue-300 font-semibold">10 pts</span> • Adjacent ={' '}
+            <span className="text-indigo-300 font-semibold">3 pts</span>
           </p>
         </div>
 
-        <span className="rounded-lg bg-slate-800/90 border border-slate-700 px-2.5 py-1 text-xs font-mono text-slate-200">
+        <span className="rounded-lg bg-[#14223B] border border-[#263B5C] px-2.5 py-1 text-xs font-mono text-slate-200">
           {isFinalOver ? 'Innings Ending' : `Next: Over ${displayOverNumber(targetOver)}`}
         </span>
       </div>
@@ -118,8 +118,8 @@ export function PredictionWidget({
           </span>
         </div>
       ) : existingForTarget ? (
-        <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-3.5 flex items-center gap-2.5 text-sm text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+        <div className="rounded-xl border border-blue-500/35 bg-blue-500/10 p-3.5 flex items-center gap-2.5 text-sm text-blue-200">
+          <CheckCircle2 className="h-4 w-4 text-blue-400 shrink-0" />
           <span>
             You predicted <strong className="font-mono">{existingForTarget.bucket}</strong> runs for
             Over {displayOverNumber(targetOver)}. Waiting for it to complete!
@@ -137,8 +137,8 @@ export function PredictionWidget({
                   onClick={() => setSelectedBucket(b.value)}
                   className={`rounded-xl border p-3 text-center transition cursor-pointer ${
                     active
-                      ? 'border-emerald-400 bg-emerald-500/20 text-white shadow-sm'
-                      : 'border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-500'
+                      ? 'border-blue-400 bg-blue-500/20 text-white shadow-sm'
+                      : 'border-[#263B5C]/90 bg-[#111C30]/80 text-slate-300 hover:border-slate-500'
                   }`}
                 >
                   <div className="font-mono text-base font-bold">{b.label}</div>
@@ -167,7 +167,7 @@ export function PredictionWidget({
         </p>
       )}
       {success && (
-        <p className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300">
+        <p className="rounded-lg border border-blue-500/35 bg-blue-500/10 px-3 py-2 text-xs text-blue-300">
           {success}
         </p>
       )}
@@ -182,13 +182,13 @@ export function PredictionWidget({
             {predictions.slice(0, compact ? 4 : 15).map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-lg border border-slate-800/80 bg-slate-900/60 px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded-lg border border-[#263B5C]/65 bg-[#111C30]/65 px-3 py-2 text-xs"
               >
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-slate-300">
                     Inn {p.innings} • Ov {displayOverNumber(p.over)}
                   </span>
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono font-semibold text-white">
+                  <span className="rounded bg-[#14223B] px-1.5 py-0.5 font-mono font-semibold text-white">
                     {p.bucket}
                   </span>
                 </div>
@@ -198,10 +198,10 @@ export function PredictionWidget({
                     <span
                       className={`rounded-full px-2 py-0.5 font-mono font-bold ${
                         p.points === 10
-                          ? 'bg-emerald-500/20 text-emerald-300'
+                          ? 'bg-blue-500/20 text-blue-300'
                           : p.points === 3
-                            ? 'bg-sky-500/20 text-sky-300'
-                            : 'bg-slate-800 text-slate-400'
+                            ? 'bg-indigo-500/20 text-indigo-300'
+                            : 'bg-[#14223B] text-slate-400'
                       }`}
                     >
                       +{p.points}

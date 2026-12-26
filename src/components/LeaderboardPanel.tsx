@@ -35,8 +35,8 @@ export function LeaderboardPanel({
                 key={entry.userId}
                 className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-sm ${
                   isMe
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-slate-800/80 bg-slate-900/60'
+                    ? 'border-blue-500/40 bg-blue-500/10'
+                    : 'border-[#263B5C]/65 bg-[#111C30]/65'
                 }`}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -48,14 +48,14 @@ export function LeaderboardPanel({
                           ? 'bg-slate-300 text-slate-950'
                           : entry.rank === 3
                             ? 'bg-orange-500/80 text-slate-950'
-                            : 'bg-slate-800 text-slate-300'
+                            : 'bg-[#14223B] text-slate-300'
                     }`}
                   >
                     {entry.rank}
                   </span>
                   <div className="min-w-0">
                     <div className="font-semibold text-white truncate">
-                      {entry.name} {isMe && <span className="text-xs text-emerald-400">(You)</span>}
+                      {entry.name} {isMe && <span className="text-xs text-blue-400">(You)</span>}
                     </div>
                     <div className="text-[11px] text-slate-400">
                       {entry.predictionsCount} pred • {entry.exactCount} exact • {entry.adjacentCount} adj
@@ -63,7 +63,7 @@ export function LeaderboardPanel({
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <div className="font-mono text-base font-extrabold text-emerald-300">
+                  <div className="font-mono text-base font-extrabold text-blue-300">
                     {entry.points}
                   </div>
                   <div className="text-[10px] uppercase tracking-wider text-slate-500">pts</div>

@@ -8,7 +8,7 @@ export function LeaderboardPage() {
   if (loading) {
     return (
       <div className="kb-card flex items-center justify-center gap-3 p-12 text-slate-300">
-        <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-blue-400" />
         <span>Loading leaderboard...</span>
       </div>
     );
@@ -31,10 +31,10 @@ export function LeaderboardPage() {
           </p>
         </div>
         <div className="hidden sm:flex items-center gap-2 text-xs shrink-0">
-          <span className="rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-emerald-300 font-semibold whitespace-nowrap">
+          <span className="rounded-lg bg-blue-500/15 border border-blue-500/30 px-2.5 py-1 text-blue-300 font-semibold whitespace-nowrap">
             Exact: 10 pts
           </span>
-          <span className="rounded-lg bg-sky-500/15 border border-sky-500/30 px-2.5 py-1 text-sky-300 font-semibold whitespace-nowrap">
+          <span className="rounded-lg bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-1 text-indigo-300 font-semibold whitespace-nowrap">
             Adjacent: 3 pts
           </span>
         </div>

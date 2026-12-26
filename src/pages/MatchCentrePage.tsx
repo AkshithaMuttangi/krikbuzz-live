@@ -30,7 +30,7 @@ export function MatchCentrePage() {
   if (loading) {
     return (
       <div className="kb-card flex items-center justify-center gap-3 p-12 text-slate-300">
-        <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+        <Loader2 className="h-5 w-5 animate-spin text-blue-400" />
         <span>Connecting to live match centre...</span>
       </div>
     );

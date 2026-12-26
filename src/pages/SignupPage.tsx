@@ -102,7 +102,7 @@ export function SignupPage() {
 
         <p className="text-center text-xs text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-emerald-400 hover:underline">
+          <Link to="/login" className="font-semibold text-blue-400 hover:underline">
             Log in
           </Link>
         </p>

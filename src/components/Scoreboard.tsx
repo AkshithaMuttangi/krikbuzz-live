@@ -17,21 +17,21 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
 
   const statusMeta =
     wsStatus === 'live'
-      ? { label: 'WS LIVE', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35', icon: Radio }
+      ? { label: 'WS LIVE', cls: 'bg-blue-500/15 text-blue-300 border-blue-500/35', icon: Radio }
       : wsStatus === 'reconnecting'
         ? { label: 'RECONNECTING', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35', icon: ShieldAlert }
         : wsStatus === 'offline'
           ? { label: 'OFFLINE', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35', icon: WifiOff }
-          : { label: 'CONNECTING', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/35', icon: Radio };
+          : { label: 'CONNECTING', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/35', icon: Radio };
   const StatusIcon = statusMeta.icon;
 
   return (
     <section className="kb-card overflow-hidden">
       {/* Top strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-950/40 px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#263B5C]/65 bg-[#0B1220]/65 px-5 py-3">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 px-2.5 py-1 text-xs font-bold text-emerald-300 uppercase tracking-wider">
-            <span className={`h-2 w-2 rounded-full ${match.paused ? 'bg-amber-400' : 'bg-emerald-400 live-dot'}`} />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 border border-blue-500/35 px-2.5 py-1 text-xs font-bold text-blue-300 uppercase tracking-wider">
+            <span className={`h-2 w-2 rounded-full ${match.paused ? 'bg-amber-400' : 'bg-blue-400 live-dot'}`} />
             {match.paused ? 'Paused' : 'Live'}
           </span>
           <span className="text-xs font-medium text-slate-300">
@@ -46,7 +46,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
 
         <div className="flex items-center gap-2">
           {replayedCount > 0 && (
-            <span className="rounded-full bg-sky-500/15 border border-sky-500/30 px-2.5 py-0.5 text-[11px] font-medium text-sky-300">
+            <span className="rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300">
               Recovered {replayedCount} missed
             </span>
           )}
@@ -66,7 +66,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
           {/* Batting team */}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/25 to-sky-500/20 border border-emerald-400/35 text-lg font-extrabold text-emerald-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/25 to-indigo-500/20 border border-blue-400/35 text-lg font-extrabold text-blue-300">
                 {teamInitials(match.battingTeam)}
               </div>
               <div>
@@ -74,7 +74,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
                   <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
                     {match.battingTeam}
                   </h1>
-                  <span className="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                  <span className="rounded-md bg-blue-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-300">
                     Batting
                   </span>
                 </div>
@@ -89,7 +89,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
               </div>
               <div className="mt-0.5 flex items-center justify-end gap-3 text-xs text-slate-300 font-mono">
                 <span>({match.overs} ov)</span>
-                <span className="inline-flex items-center gap-1 text-emerald-300">
+                <span className="inline-flex items-center gap-1 text-blue-300">
                   <TrendingUp className="h-3.5 w-3.5" /> RR {match.runRate.toFixed(2)}
                 </span>
               </div>
@@ -98,7 +98,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
 
           {/* 1st innings summary / Target banner */}
           {match.inningsOneSummary ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#263B5C]/70 bg-[#111C30]/65 px-3.5 py-2.5 text-xs">
               <span className="text-slate-300">
                 1st Innings: <strong className="text-white">{match.inningsOneSummary.team}</strong>{' '}
                 <span className="font-mono text-slate-200">
@@ -112,8 +112,8 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
               )}
             </div>
           ) : match.lastResult ? (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2 text-xs text-emerald-200">
-              <Flame className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-2 rounded-xl border border-blue-500/20 bg-blue-500/10 px-3.5 py-2 text-xs text-blue-200">
+              <Flame className="h-3.5 w-3.5 text-blue-400 shrink-0" />
               <span>Previous result: {match.lastResult}</span>
             </div>
           ) : null}
@@ -152,7 +152,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   Current Over ({displayOverNumber(match.currentOverNumber)})
                 </span>
-                <span className="font-mono text-[10px] text-emerald-300">
+                <span className="font-mono text-[10px] text-blue-300">
                   {currentOver.reduce((acc, b) => acc + b.totalRuns, 0)} runs
                 </span>
               </div>
@@ -182,14 +182,14 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
         <div className="lg:col-span-5 grid gap-3">
           {/* Current Batters */}
           <div className="kb-card-subtle overflow-hidden">
-            <div className="grid grid-cols-12 border-b border-slate-800/80 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="grid grid-cols-12 border-b border-[#263B5C]/65 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               <span className="col-span-5">Batter</span>
               <span className="col-span-2 text-right">R</span>
               <span className="col-span-1 text-right">B</span>
               <span className="col-span-2 text-right">4s/6s</span>
               <span className="col-span-2 text-right">SR</span>
             </div>
-            <div className="divide-y divide-slate-800/50">
+            <div className="divide-y divide-[#263B5C]/45">
               {currentBatters.length === 0 ? (
                 <div className="px-3.5 py-3 text-xs text-slate-500">Opening batters ready</div>
               ) : (
@@ -197,13 +197,13 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
                   <div
                     key={batter.name}
                     className={`grid grid-cols-12 items-center px-3.5 py-2.5 text-sm ${
-                      batter.onStrike ? 'bg-emerald-500/[0.06]' : ''
+                      batter.onStrike ? 'bg-blue-500/[0.06]' : ''
                     }`}
                   >
                     <span className="col-span-5 flex items-center gap-1.5 font-medium text-white truncate">
                       <span className="truncate">{batter.name}</span>
                       {batter.onStrike && (
-                        <span className="text-emerald-400 font-bold" title="On strike">
+                        <span className="text-blue-400 font-bold" title="On strike">
                           *
                         </span>
                       )}
@@ -217,7 +217,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
                     <span className="col-span-2 text-right font-mono text-xs text-slate-300">
                       {batter.fours}/{batter.sixes}
                     </span>
-                    <span className="col-span-2 text-right font-mono text-xs text-emerald-300">
+                    <span className="col-span-2 text-right font-mono text-xs text-blue-300">
                       {batter.strikeRate.toFixed(0)}
                     </span>
                   </div>
@@ -228,7 +228,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
 
           {/* Current Bowler */}
           <div className="kb-card-subtle overflow-hidden">
-            <div className="grid grid-cols-12 border-b border-slate-800/80 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="grid grid-cols-12 border-b border-[#263B5C]/65 px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               <span className="col-span-5">Bowler</span>
               <span className="col-span-2 text-right">O</span>
               <span className="col-span-2 text-right">R</span>
@@ -248,7 +248,7 @@ export function Scoreboard({ detail, wsStatus, replayedCount = 0 }: ScoreboardPr
               <span className="col-span-1 text-right font-mono font-bold text-orange-400">
                 {currentBowler.wickets}
               </span>
-              <span className="col-span-2 text-right font-mono text-xs text-sky-300">
+              <span className="col-span-2 text-right font-mono text-xs text-indigo-300">
                 {currentBowler.economy.toFixed(1)}
               </span>
             </div>

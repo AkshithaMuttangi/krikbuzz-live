@@ -42,7 +42,7 @@ export function ProfilePage() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="kb-card p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xl font-extrabold">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/20 border border-blue-500/40 text-blue-300 text-xl font-extrabold">
             {user.name.slice(0, 2).toUpperCase()}
           </div>
           <div>
@@ -52,7 +52,7 @@ export function ProfilePage() {
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
                   user.role === 'admin'
                     ? 'bg-orange-500/20 border border-orange-500/40 text-orange-300'
-                    : 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
+                    : 'bg-blue-500/15 border border-blue-500/35 text-blue-300'
                 }`}
               >
                 {user.role === 'admin' && <Shield className="h-3 w-3" />}
@@ -78,7 +78,7 @@ export function ProfilePage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="kb-card p-4">
           <div className="text-xs text-slate-400">Total Points</div>
-          <div className="mt-1 font-mono text-2xl font-extrabold text-emerald-300">
+          <div className="mt-1 font-mono text-2xl font-extrabold text-blue-300">
             {totalPoints}
           </div>
         </div>
@@ -104,7 +104,7 @@ export function ProfilePage() {
         {predictions.length === 0 ? (
           <p className="text-sm text-slate-400">
             You haven&apos;t made any predictions yet.{' '}
-            <Link to="/predictions" className="text-emerald-400 hover:underline">
+            <Link to="/predictions" className="text-blue-400 hover:underline">
               Predict the next over →
             </Link>
           </p>
@@ -113,14 +113,14 @@ export function ProfilePage() {
             {predictions.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-900/60 px-4 py-2.5 text-sm"
+                className="flex items-center justify-between rounded-xl border border-[#263B5C]/65 bg-[#111C30]/65 px-4 py-2.5 text-sm"
               >
                 <span className="font-mono text-slate-300">
                   Innings {p.innings} • Over {displayOverNumber(p.over)} — Bucket{' '}
                   <strong className="text-white">{p.bucket}</strong>
                 </span>
                 {p.scored ? (
-                  <span className="font-mono text-emerald-300 font-bold">
+                  <span className="font-mono text-blue-300 font-bold">
                     Actual {p.actualRuns} → +{p.points} pts
                   </span>
                 ) : (
