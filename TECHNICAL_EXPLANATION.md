@@ -5,23 +5,23 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 1. React Frontend Architecture
-- **Entry & Routing:** [App.tsx](file:///c:/Users/akshi/krikbuzz-live/src/App.tsx) wraps the app in `AuthProvider` and `BrowserRouter` with 9 pages:
+- **Entry & Routing:** [App.tsx](./src/App.tsx) wraps the app in `AuthProvider` and `BrowserRouter` with 9 pages:
   - `/` (`HomePage`), `/match/:id` (`MatchCentrePage`), `/predictions` (`PredictionsPage`), `/leaderboard` (`LeaderboardPage`), `/chat` (`ChatPage`), `/ask` (`AskPage`), `/profile` (`ProfilePage`), `/login` (`LoginPage`), `/signup` (`SignupPage`).
-- **Styling:** Tailwind CSS v4 in [index.css](file:///c:/Users/akshi/krikbuzz-live/src/index.css) with reusable dark sports dashboard classes inside `@layer components` (`.kb-card`, `.kb-card-subtle`, `.kb-input`, `.kb-btn-primary`, `.kb-btn-secondary`) so responsive utility classes like `hidden sm:inline-flex` always take precedence.
-- **API Client:** [api.ts](file:///c:/Users/akshi/krikbuzz-live/src/lib/api.ts) attaches `Authorization: Bearer <JWT>` from `localStorage` (`krikbuzz_token`) and throws typed `ApiError(status, message, data)` so components cleanly handle `401`, `403`, `409`, `422`, `429`, and `503`.
-- **Auth State:** [AuthContext.tsx](file:///c:/Users/akshi/krikbuzz-live/src/context/AuthContext.tsx) validates any stored JWT via `GET /api/auth/me` on mount and logs out automatically if invalid/expired.
-- **Real-Time Stream Hook:** [useMatchStream.ts](file:///c:/Users/akshi/krikbuzz-live/src/lib/useMatchStream.ts) manages initial REST snapshot fetch, WebSocket connection (`wss:` on HTTPS, `ws:` on HTTP), automatic reconnect with `since=<lastSeq>`, deduplication via `seenSeqsRef`, and live patching of `commentary`, `chat`, `leaderboard`, and `sim_status` events.
+- **Styling:** Tailwind CSS v4 in [index.css](./src/index.css) with reusable dark sports dashboard classes inside `@layer components` (`.kb-card`, `.kb-card-subtle`, `.kb-input`, `.kb-btn-primary`, `.kb-btn-secondary`) so responsive utility classes like `hidden sm:inline-flex` always take precedence.
+- **API Client:** [api.ts](./src/lib/api.ts) attaches `Authorization: Bearer <JWT>` from `localStorage` (`krikbuzz_token`) and throws typed `ApiError(status, message, data)` so components cleanly handle `401`, `403`, `409`, `422`, `429`, and `503`.
+- **Auth State:** [AuthContext.tsx](./src/context/AuthContext.tsx) validates any stored JWT via `GET /api/auth/me` on mount and logs out automatically if invalid/expired.
+- **Real-Time Stream Hook:** [useMatchStream.ts](./src/lib/useMatchStream.ts) manages initial REST snapshot fetch, WebSocket connection (`wss:` on HTTPS, `ws:` on HTTP), automatic reconnect with `since=<lastSeq>`, deduplication via `seenSeqsRef`, and live patching of `commentary`, `chat`, `leaderboard`, and `sim_status` events.
 - **Key Components:**
-  - [Layout.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/Layout.tsx) — sticky header, nav links, role badge, mobile bottom navigation bar.
-  - [Scoreboard.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/Scoreboard.tsx) — team totals, overs, RR, innings/cycle, target chase banner, last 6, current over, current batters & bowler, `WS LIVE` indicator.
-  - [BallFeed.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/BallFeed.tsx) — chronological ball timeline paired with async commentary.
-  - [PredictionWidget.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/PredictionWidget.tsx), [LeaderboardPanel.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/LeaderboardPanel.tsx), [ChatPanel.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/ChatPanel.tsx), [AskPanel.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/AskPanel.tsx), [AdminControlBar.tsx](file:///c:/Users/akshi/krikbuzz-live/src/components/AdminControlBar.tsx).
+  - [Layout.tsx](./src/components/Layout.tsx) — sticky header, nav links, role badge, mobile bottom navigation bar.
+  - [Scoreboard.tsx](./src/components/Scoreboard.tsx) — team totals, overs, RR, innings/cycle, target chase banner, last 6, current over, current batters & bowler, `WS LIVE` indicator.
+  - [BallFeed.tsx](./src/components/BallFeed.tsx) — chronological ball timeline paired with async commentary.
+  - [PredictionWidget.tsx](./src/components/PredictionWidget.tsx), [LeaderboardPanel.tsx](./src/components/LeaderboardPanel.tsx), [ChatPanel.tsx](./src/components/ChatPanel.tsx), [AskPanel.tsx](./src/components/AskPanel.tsx), [AdminControlBar.tsx](./src/components/AdminControlBar.tsx).
 
 ---
 
 ## 2. Express Backend & API Routes
-- **Server Bootstrap:** [index.ts](file:///c:/Users/akshi/krikbuzz-live/server/index.ts) loads config, initializes PostgreSQL, sets strict CORS (`allowedOrigins` or `false` in production when unset), mounts `/api`, attaches `/ws` to the same HTTP server, serves the built React app from `dist/` with SPA fallback, and starts the `demo` simulator if `SIM_ENABLED=true`.
-- **Router:** [routes.ts](file:///c:/Users/akshi/krikbuzz-live/server/routes.ts) defines all REST endpoints:
+- **Server Bootstrap:** [index.ts](./server/index.ts) loads config, initializes PostgreSQL, sets strict CORS (`allowedOrigins` or `false` in production when unset), mounts `/api`, attaches `/ws` to the same HTTP server, serves the built React app from `dist/` with SPA fallback, and starts the `demo` simulator if `SIM_ENABLED=true`.
+- **Router:** [routes.ts](./server/routes.ts) defines all REST endpoints:
   - `GET /api/health` → exact `{ "status": "ok" }`
   - `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`
   - `GET /api/matches`, `GET /api/matches/:id`, `GET /api/matches/:id/balls?since=<seq>`
@@ -35,8 +35,8 @@ This document accurately reflects the **actual current implementation** in this 
 ## 3. Database Schema & Persistence (Neon PostgreSQL)
 > *Note: Earlier prototype documentation referenced SQLite (`better-sqlite3`). The current codebase runs on **Neon PostgreSQL** via `pg.Pool` so it persists cleanly on Render Free without a persistent disk.*
 
-- **Driver & Pooling:** [db.ts](file:///c:/Users/akshi/krikbuzz-live/server/db.ts) creates a `pg.Pool` (max 10 connections), auto-enables TLS (`{ rejectUnauthorized: true }`) for Neon/hosted Postgres, and exposes `withTransaction()` (`BEGIN` / `COMMIT` / `ROLLBACK` + client release).
-- **Standalone Migration:** [migrate.ts](file:///c:/Users/akshi/krikbuzz-live/server/migrate.ts) (`npm run db:migrate` / `npm run db:migrate:dev`) runs idempotently (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
+- **Driver & Pooling:** [db.ts](./server/db.ts) creates a `pg.Pool` (max 10 connections), auto-enables TLS (`{ rejectUnauthorized: true }`) for Neon/hosted Postgres, and exposes `withTransaction()` (`BEGIN` / `COMMIT` / `ROLLBACK` + client release).
+- **Standalone Migration:** [migrate.ts](./server/migrate.ts) (`npm run db:migrate` / `npm run db:migrate:dev`) runs idempotently (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ON CONFLICT DO NOTHING`).
 - **Tables (7 total):**
   1. `users` (`id`, `name`, `email UNIQUE`, `password_hash`, `role CHECK IN ('fan','admin')`, `created_at TIMESTAMPTZ`)
   2. `matches` (`id`, `team_a`, `team_b`, `status`, `current_innings`, `batting_team`, `bowling_team`, `runs`, `wickets`, `legal_balls`, `created_at TIMESTAMPTZ`)
@@ -50,8 +50,8 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 4. JWT Authentication, bcrypt Hashing & RBAC
-- **Implementation:** [auth.ts](file:///c:/Users/akshi/krikbuzz-live/server/auth.ts)
-- **Strict Secret:** [config.ts](file:///c:/Users/akshi/krikbuzz-live/server/config.ts) throws immediately on startup if `JWT_SECRET` is missing — there is no hardcoded fallback.
+- **Implementation:** [auth.ts](./server/auth.ts)
+- **Strict Secret:** [config.ts](./server/config.ts) throws immediately on startup if `JWT_SECRET` is missing — there is no hardcoded fallback.
 - **Password Hashing:** `bcryptjs` with salt rounds `10` on signup and seeding; `bcrypt.compare` on login.
 - **Role Enforcement:**
   - `signup` hardcodes `'fan'` and ignores any `role` passed in the JSON body; catches PostgreSQL unique violation `23505` (`409`).
@@ -61,7 +61,7 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 5. WebSocket Broadcasting & Reconnection Replay
-- **Implementation:** [ws.ts](file:///c:/Users/akshi/krikbuzz-live/server/ws.ts)
+- **Implementation:** [ws.ts](./server/ws.ts)
 - **Event Types:**
   - `ball` (strictly monotonic `seq`, sent immediately after DB commit)
   - `commentary` (sent asynchronously after ball broadcast)
@@ -80,19 +80,19 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 6. Cricket Rules & Match Simulator
-- **Rules:** [cricketRules.ts](file:///c:/Users/akshi/krikbuzz-live/server/cricketRules.ts)
+- **Rules:** [cricketRules.ts](./server/cricketRules.ts)
   - Wides and no-balls: `isLegal = false` (do **not** increment `legal_balls`, do **not** count toward the 6 legal balls of an over).
   - Byes and leg-byes: `isLegal = true` (count as legal balls, add extras to team total, not charged to bowler).
   - `runRate = runs / (legalBalls / 6)` (rounded to 2 decimals); `formatOvers(14) -> "2.2"`.
   - Buckets: `0-5`, `6-10`, `11+`. Scoring: exact `10`, adjacent `3`, miss `0`.
-- **Simulator:** [simulator.ts](file:///c:/Users/akshi/krikbuzz-live/server/simulator.ts)
+- **Simulator:** [simulator.ts](./server/simulator.ts)
   - Runs `SELECT ... FOR UPDATE` on `matches` and `match_state` inside `withTransaction()`, plus a per-match in-process promise mutex (`stepQueues`) so concurrent admin steps and timer ticks can never collide on `seq`.
   - Rotates strike on odd runs and end of over; cycles bowlers; transitions innings after 6 overs, 10 wickets, or target chased; increments `current_innings` monotonically across cycles so `(user_id, match_id, innings, over_number)` stays permanently unique without deleting history.
 
 ---
 
 ## 7. Prediction Locking & Transactional Scoring
-- **Implementation:** [predictions.ts](file:///c:/Users/akshi/krikbuzz-live/server/predictions.ts)
+- **Implementation:** [predictions.ts](./server/predictions.ts)
 - **Locking:** Rejects submissions with `409` if `innings < current_innings`, if any ball exists in `(match_id, innings, over_number)`, or if the match has passed that over.
 - **Uniqueness:** Enforced in PostgreSQL via `UNIQUE(user_id, match_id, innings, over_number)` (`23505` → `409`).
 - **Scoring:** `scoreCompletedOver()` locks unscored rows (`FOR UPDATE`), sums `total_runs` (including all extras) from `balls`, updates with `WHERE id = $3 AND scored = FALSE` inside one transaction (preventing double scoring), and broadcasts the updated `leaderboard` event over WebSocket.
@@ -100,7 +100,7 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 8. Chat Moderation & Rate Limiting
-- **Implementation:** [chat.ts](file:///c:/Users/akshi/krikbuzz-live/server/chat.ts) + [ai.ts](file:///c:/Users/akshi/krikbuzz-live/server/ai.ts)
+- **Implementation:** [chat.ts](./server/chat.ts) + [ai.ts](./server/ai.ts)
 - **Rate Limit:** Per-authenticated-user sliding window (`5 messages / 10s` → HTTP `429` + `Retry-After` header). Keyed by `user.id`, not IP.
 - **Moderation Layers:**
   1. Immediate deterministic regex filter (blocks profanity/threats/harassment with **`422`** and `0` Gemini calls).
@@ -111,7 +111,7 @@ This document accurately reflects the **actual current implementation** in this 
 ---
 
 ## 9. Gemini AI Integration & Quota Protection
-- **Implementation:** [ai.ts](file:///c:/Users/akshi/krikbuzz-live/server/ai.ts) & [matchQueries.ts](file:///c:/Users/akshi/krikbuzz-live/server/matchQueries.ts)
+- **Implementation:** [ai.ts](./server/ai.ts) & [matchQueries.ts](./server/matchQueries.ts)
 - **Model:** Configurable via `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) via official `@google/genai` SDK (backend only).
 - **Commentary (`generateAndStoreCommentary`):**
   - Persists and broadcasts the `ball` **before** commentary runs.
@@ -129,7 +129,7 @@ This document accurately reflects the **actual current implementation** in this 
 
 ## 10. Environment Variables, Security & Deployment Architecture
 - **Required secrets:** `DATABASE_URL`, `JWT_SECRET`, `GEMINI_API_KEY` (all backend-only; `.env` and `DEMO_CREDENTIALS.md` are `.gitignore`d; zero references in `src/` or `dist/`).
-- **Production CORS:** [config.ts](file:///c:/Users/akshi/krikbuzz-live/server/config.ts) & [index.ts](file:///c:/Users/akshi/krikbuzz-live/server/index.ts) restrict production origins to explicit `CORS_ORIGIN` entries (`origin: false` when unset for same-origin serving).
+- **Production CORS:** [config.ts](./server/config.ts) & [index.ts](./server/index.ts) restrict production origins to explicit `CORS_ORIGIN` entries (`origin: false` when unset for same-origin serving).
 - **Render Free Deployment:**
   - Build: `npm ci --include=dev && npm run build`
   - Start: `npm start` (`node dist-server/index.js`)
