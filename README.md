@@ -174,8 +174,6 @@ Verified: **0 typecheck errors**, **8/8 suites (30/30 tests)** on embedded Postg
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — Diagrams, data model, concurrency & trade-offs
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — Setup, Neon/env config & troubleshooting
 - [AI_USAGE.md](./AI_USAGE.md) — Full chronological AI usage log & data handling
-- [DEMO_WALKTHROUGH.md](./DEMO_WALKTHROUGH.md) — 20-minute quota-aware demo script
-- [DEMO_CHECKLIST.md](./DEMO_CHECKLIST.md) — Pre-demo & submission checklist
 - [DATABASE_MIGRATION.md](./DATABASE_MIGRATION.md) — SQLite → Neon PostgreSQL migration notes
 - [TECHNICAL_EXPLANATION.md](./TECHNICAL_EXPLANATION.md) — File-by-file technical talking points
 
