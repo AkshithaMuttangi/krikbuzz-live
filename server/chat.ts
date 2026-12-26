@@ -101,12 +101,14 @@ export function createChatHandlers(db: DbInstance, ai: AiService, wsHub: WsHub) 
       return;
     }
 
-    // AI moderation (never persist or broadcast blocked messages)
+    // AI moderation (never persist or broadcast blocked or unverified messages)
     const moderation = await ai.moderateChat(text);
     if (!moderation.allowed) {
-      res.status(422).json({
+      const status = moderation.unavailable ? 503 : 422;
+      res.status(status).json({
         error: moderation.reason ?? 'Message blocked by moderation policy',
         moderationProvider: moderation.provider,
+        ...(moderation.unavailable ? { retryable: true } : {}),
       });
       return;
     }

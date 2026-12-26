@@ -44,6 +44,8 @@ export function ChatPanel({
       if (err instanceof ApiError) {
         if (err.status === 422) {
           setError(`Blocked by AI moderation: ${err.message}`);
+        } else if (err.status === 503) {
+          setError(`Moderation unavailable: ${err.message}`);
         } else if (err.status === 429) {
           setError(`Rate limited: ${err.message}`);
         } else {

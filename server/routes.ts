@@ -44,6 +44,7 @@ export function createApiRouter(
       meta: {
         aiEnabled: ai.isGeminiConfigured,
         aiModel: ai.model,
+        aiStats: ai.getDiagnostics(),
         connectedClients: wsHub.getClientCount(),
       },
     });
