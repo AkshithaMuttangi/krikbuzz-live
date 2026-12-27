@@ -3,7 +3,7 @@
 Real-time cricket match centre with an always-running demo match (`demo`), sequence-based WebSocket streaming and reconnect replay, JWT auth with `fan`/`admin` RBAC, over-run predictions, live leaderboard, rate-limited fan chat with AI moderation, milestone-gated Gemini commentary, and a PostgreSQL-grounded **Ask the Match** assistant.
 
 - **Repository:** https://github.com/AkshithaMuttangi/krikbuzz-live
-- **Live URL:** *Pending deployment verification*
+- **Live URL:** *https://krikbuzz-live-uyt2.onrender.com/*
 
 ---
 
